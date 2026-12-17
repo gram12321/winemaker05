@@ -1,0 +1,74 @@
+.vineyard-dialog {
+  display: none;
+  flex-direction: column;
+  width: min(920px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(850px, calc(100vh - 32px));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #c9b99d;
+  border-radius: 9px;
+  color: #514235;
+  background: #fbf9f3;
+  box-shadow: 0 22px 70px #20150f66;
+}
+.vineyard-dialog[open] { display: flex; }
+
+.vineyard-dialog::backdrop { background: #241a18b8; }
+.vineyard-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 22px 13px; border-bottom: 1px solid #e6dece; }
+.vineyard-dialog-header h2 { margin: 3px 0 4px; color: #43382e; font: 600 23px Georgia, serif; }
+.vineyard-dialog-header p { margin: 0; color: #716759; font-size: 12px; }
+.vineyard-dialog-close { display: grid; flex: none; width: 34px; height: 34px; place-items: center; border: 1px solid #d9cdbb; border-radius: 5px; color: #604537; background: #f7f0e4; font-size: 22px; cursor: pointer; }
+.vineyard-dialog-close:hover, .vineyard-dialog-close:focus-visible { border-color: #957454; background: #f3e8d6; }
+.vineyard-dialog-intro { margin: 0; padding: 12px 22px 0; color: #716759; font-size: 12px; line-height: 1.5; }
+.vineyard-dialog-content { display: grid; gap: 13px; min-height: 0; padding: 16px 22px 20px; overflow: auto; }
+.vineyard-highlights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.vineyard-highlights > div { min-width: 0; padding: 10px; border: 1px solid #e7ddcd; border-radius: 5px; background: #f6f1e7; }
+.vineyard-highlights dt { color: #756756; font-size: 10px; }
+.vineyard-highlights dd { margin: 4px 0 0; color: #514235; font: 600 14px Georgia, serif; overflow-wrap: anywhere; }
+.vineyard-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.vineyard-detail-card { min-width: 0; padding: 13px; border: 1px solid #e5dccd; border-radius: 6px; background: #fcfaf4; }
+.vineyard-detail-card h3 { margin: 4px 0 10px; color: #514235; font: 600 16px Georgia, serif; }
+.vineyard-detail-card h4 { margin: 13px 0 7px; color: #665441; font-size: 11px; }
+.vineyard-facts { display: grid; gap: 0; margin: 0; }
+.vineyard-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid #eee7db; }
+.vineyard-facts dt { color: #756756; font-size: 11px; }
+.vineyard-facts dd { margin: 0; color: #514235; font-size: 12px; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.vineyard-detail-note { margin: 9px 0 0; color: #716759; font-size: 11px; line-height: 1.45; }
+.vineyard-aspect-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.vineyard-aspect-list > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; padding: 6px 7px; border: 1px solid #e9e0d1; border-radius: 4px; background: #faf7f0; }
+.vineyard-aspect-list > div[data-selected="true"] { border-color: #9b7650; background: #f3ead9; }
+.vineyard-aspect-list dt { color: #665441; font-size: 10px; }
+.vineyard-aspect-list dd { margin: 0; font-size: 11px; }
+.vineyard-selected-tag { display: block; color: #766149; font-size: 8px; font-weight: 700; text-transform: uppercase; }
+.vineyard-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 22px; border-top: 1px solid #e6dece; color: #756756; font-size: 11px; }
+.vineyard-dialog-footer button { min-height: 32px; padding: 6px 11px; border: 1px solid #bea88e; border-radius: 4px; color: #604537; background: #f7f0e4; font-size: 11px; font-weight: 700; cursor: pointer; }
+.vineyard-dialog-footer button:hover, .vineyard-dialog-footer button:focus-visible { background: #ebddc9; }
+.vineyard-dialog button:focus-visible { outline: 2px solid #9b7650; outline-offset: 2px; }
+.vineyard-card-heading { align-items: center; }
+.vineyard-card-actions { display: flex; flex: none; align-items: center; gap: 7px; }
+.vineyard-form-note { color: #716759; font-size: 11px; line-height: 1.45; }
+.vineyard-yield-preview { display: grid; gap: 6px; padding: 10px; border: 1px solid #e5dccd; border-radius: 5px; background: #f8f4eb; }
+.vineyard-yield-preview-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: #665441; font-size: 11px; font-weight: 600; }
+.vineyard-yield-preview-heading strong { color: #514235; font: 600 15px Georgia, serif; text-align: right; }
+.vineyard-yield-preview > p { margin: 0; color: #716759; font-size: 10px; line-height: 1.4; }
+.vineyard-yield-preview details { border-top: 1px solid #e8dece; padding-top: 5px; }
+.vineyard-yield-preview summary { color: #694d39; font-size: 10px; font-weight: 700; cursor: pointer; }
+.vineyard-yield-factors { display: grid; gap: 2px; margin: 6px 0 0; }
+.vineyard-yield-factors > div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-top: 1px solid #eee7db; }
+.vineyard-yield-factors dt { color: #756756; font-size: 10px; }
+.vineyard-yield-factors dd { margin: 0; color: #514235; font-size: 10px; font-weight: 600; text-align: right; }
+
+@media (max-width: 680px) {
+  .vineyard-dialog { width: calc(100vw - 20px); max-height: calc(100vh - 20px); }
+  .vineyard-dialog-header, .vineyard-dialog-intro { padding-left: 15px; padding-right: 15px; }
+  .vineyard-dialog-content { padding: 13px 15px 16px; }
+  .vineyard-dialog-footer { padding: 10px 15px; }
+  .vineyard-highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vineyard-detail-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 380px) {
+  .vineyard-aspect-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vineyard-dialog-footer { align-items: flex-start; flex-direction: column; }
+}
