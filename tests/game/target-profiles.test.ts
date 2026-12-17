@@ -59,6 +59,8 @@ function lot(grapeId: GrapeId = 'pinot-noir', anchors: RawMaterialAnchors = ANCH
     region: 'Upper Valley',
     siteId: 'hillside' as const,
     grapeId,
+    altitudeM: 365,
+    aspect: 'southeast' as const,
     vintage: 2030,
     terroirPotential: 0.7,
     originPrestige: 0.6,

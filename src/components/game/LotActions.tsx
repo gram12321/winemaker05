@@ -4,7 +4,7 @@ import { saleQuote } from '../../game/queries/CompanyView';
 import type { CellarLotView } from '../../game/queries/CompanyView';
 import type { BuyerId } from '../../game/commercial/types';
 import type { Vessel } from '../../game/equipment/types';
-import { buyerName, decimal, integer, money, percent, percentage, quantity, type GameProps } from './common';
+import { buyerName, decimal, integer, money, percentage, quantity, RatingValue, type GameProps } from './common';
 
 type Destination<Preview extends ActionPreview = ActionPreview> = { vessel: Vessel | null; preview: Preview };
 
@@ -53,7 +53,8 @@ export function FermentationForm({ row, company, disabled, onCommand }: { row: C
   const command = { type: 'wine.ferment' as const, lotId: row.lot.id, temperatureC, skinContact, leesContact };
   const preview = previewCommand(company, command);
   return <form className="game-form" onSubmit={event => { event.preventDefault(); onCommand(command); }}>
-    <h4>Fermentation &amp; contact</h4><p>Sugar {decimal(row.lot.physical.sugarGPerL)} g/L · Alcohol {decimal(row.lot.physical.alcoholPct)} % · Yeast {percent(row.lot.physical.yeastActivity)}</p>
+    <h4>Fermentation &amp; contact</h4><p>Sugar {decimal(row.lot.physical.sugarGPerL)} g/L · Alcohol {decimal(row.lot.physical.alcoholPct)} % · Yeast activity <RatingValue value={row.lot.physical.yeastActivity} /></p>
+    <p><small>Higher yeast activity means more active fermentation; it does not by itself indicate wine quality.</small></p>
     <label>Fermentation temperature (°C)<input type="number" min="2" max="40" step="0.5" value={temperatureC} onChange={event => setTemperature(Number(event.target.value))} /></label>
     <div className="game-checks"><label><input type="checkbox" checked={skinContact} onChange={event => setSkinContact(event.target.checked)} />Skin contact</label><label><input type="checkbox" checked={leesContact} onChange={event => setLeesContact(event.target.checked)} />Lees contact</label></div>
     <Reasons preview={preview} /><button disabled={disabled || !preview.allowed}>{row.fermentationActionLabel}</button>

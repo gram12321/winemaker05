@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { Company } from '../../src/components/game/Company';
+import { GameWorkspace } from '../../src/components/game/GameWorkspace';
 import { decimal, integer, money, percent, percentage, quantity } from '../../src/components/game/common';
 import { companyView } from '../../src/game/queries/CompanyView';
 import { companyStateAt } from '../helpers/CompanyState';
@@ -38,7 +38,20 @@ describe('connected UI number formatting', () => {
       },
     };
 
-    const { container } = render(<Company company={company} view={view} disabled={false} onCommand={() => {}} />);
+    const { container } = render(<GameWorkspace
+      company={company}
+      view={view}
+      disabled={false}
+      onCommand={() => {}}
+      scene="company"
+      destination="company"
+      managementSection="finance"
+      menuOpen
+      onManagementSectionChange={() => {}}
+      onCloseMenu={() => {}}
+      selectedSceneObject={null}
+      onSceneObjectSelect={() => {}}
+    />);
 
     expect(screen.getByText('1 234')).toBeTruthy();
     expect(screen.getByText('2 345')).toBeTruthy();

@@ -11,7 +11,7 @@ export function apply(state: CompanyState, command: GameCommand): CompanyState {
 
 /** Public operations only: no forged physical state or direct lifecycle shortcuts. */
 export function createHarvestedScenario() {
-  let state = apply(companyStateAt(), { type: 'vineyard.establish', name: 'North slope', siteId: 'hillside', grapeId: 'pinot-noir', areaHa: 0.1 });
+  let state = apply(companyStateAt(), { type: 'vineyard.establish', name: 'North slope', siteId: 'hillside', grapeId: 'pinot-noir', altitudeM: 365, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 0.1 });
   for (let weeks = 0; state.estate.vineyards[0].ripeness < 0.9 && weeks < 46; weeks++) state = apply(state, { type: 'time.advance' });
   const vineyard = state.estate.vineyards[0];
   if (vineyard.ripeness < 0.9) throw new Error('The first-year vineyard did not ripen.');

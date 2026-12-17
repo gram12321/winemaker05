@@ -4,7 +4,7 @@ import type { WorkState } from '../../src/game/work/types';
 import type { Vineyard } from '../../src/game/vineyard/types';
 
 const weather = { temperatureC: 20, rainMm: 0, humidity: 0.5 };
-const vineyard = (id: string): Vineyard => ({ id, name: id, siteId: 'hillside', grapeId: 'pinot-noir', areaHa: 1, plantedYear: 1, cropYear: 1, ripeness: 1, condition: 1, cropKg: 500, harvestedKg: 0, lostKg: 0, ripeKg: 500, rot: 0, nobleRot: 0 });
+const vineyard = (id: string): Vineyard => ({ id, name: id, siteId: 'hillside', grapeId: 'pinot-noir', altitudeM: 365, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 1, plantedYear: 1, cropYear: 1, ripeness: 1, condition: 1, cropKg: 500, harvestedKg: 0, lostKg: 0, ripeKg: 500, rot: 0, nobleRot: 0 });
 const work: WorkState = {
   staff: [{ id: 'worker-a', name: 'A', kgPerWeek: 100, experience: 0 }, { id: 'worker-b', name: 'B', kgPerWeek: 100, experience: 0 }],
   activities: [

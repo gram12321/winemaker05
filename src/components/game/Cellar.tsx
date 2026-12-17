@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { forecastLot } from '../../game/queries/CompanyView';
 import type { ProfileAssessment, WineFault } from '../../game/evaluation/types';
 import { BlendForm, LotActions } from './LotActions';
-import { ContextScene, decimal, Empty, integer, percent, percentage, quantity, RatingValue, title, type GameProps } from './common';
+import { decimal, Empty, integer, percent, percentage, quantity, RatingValue, title, type GameProps } from './common';
 
 function sourceSummary(sources: GameProps['view']['lots'][number]['originSources']): string {
   return sources.map(({ origin, fraction }) =>
@@ -19,12 +19,10 @@ function Assessment({ label, assessment }: { label: string; assessment: ProfileA
 export function Cellar(props: GameProps) {
   const { company, view } = props;
   const [selectedId, setSelectedId] = useState('');
-  const sceneSelection = props.selectedSceneObject ?? null;
-  const onSceneSelect = props.onSceneObjectSelect ?? (() => {});
   const selected = view.lots.find(row => row.lot.id === selectedId) ?? view.activeLots[0] ?? view.bottledLots[0];
   const forecast = selected ? forecastLot(company, selected.lot) : null;
   return <div className="game-stack">
-    <div className="game-cellar-layout"><section className="game-card" data-game-focus="cellar-lots" tabIndex={-1}><span className="eyebrow">THE COLLECTION</span><h2>Unbottled lots</h2><ContextScene scene="cellar" view={view} selected={sceneSelection} onSelect={onSceneSelect} />
+    <div className="game-cellar-layout"><section className="game-card" data-game-focus="cellar-lots" tabIndex={-1}><span className="eyebrow">THE COLLECTION</span><h2>Unbottled lots</h2>
       {!view.activeLots.length ? <Empty>There are no unbottled lots in storage. Establish a vineyard or select a bottled wine below.</Empty> : <div className="game-lot-list">{view.activeLots.map(row => <button key={row.lot.id} type="button" className={selected?.lot.id === row.lot.id ? 'is-selected' : ''} aria-pressed={selected?.lot.id === row.lot.id} onClick={() => setSelectedId(row.lot.id)}><strong>{row.lot.name}</strong><span>{sourceSummary(row.originSources)} · {row.lot.form} · {quantity(row.holding.quantity, row.holding.unit)}</span><small>{row.status}</small></button>)}</div>}
       <section className="game-subcard" data-game-focus="cellar-bottles" tabIndex={-1} aria-labelledby="bottled-wines-title">
         <h3 id="bottled-wines-title">Bottled wines</h3>

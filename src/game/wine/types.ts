@@ -1,4 +1,4 @@
-import type { GrapeId, SiteId } from '../vineyard/types';
+import type { AspectId, GrapeId, SiteId } from '../vineyard/types';
 
 /** Immutable harvest baseline; remaining resources belong to PhysicalState. */
 export interface RawMaterialAnchors {
@@ -16,6 +16,8 @@ export interface WineOrigin {
   readonly region: string;
   readonly siteId: SiteId;
   readonly grapeId: GrapeId;
+  readonly altitudeM: number;
+  readonly aspect: AspectId;
   readonly vintage: number;
   readonly terroirPotential: number;
   readonly originPrestige: number;

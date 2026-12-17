@@ -32,7 +32,9 @@ test('connected shell supports live navigation, scenes and calendar commands', a
   await expect(page.getByRole('heading', { name: 'The estate', level: 1 })).toBeVisible();
   const canvas = page.locator('.scene-canvas canvas');
   await expect(canvas).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Establish a vineyard' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open Establish a vineyard' }).click();
+  await expect(page.locator('.game-scene-menu-heading h2')).toHaveText('Establish a vineyard');
+  await expect(page.getByRole('complementary', { name: 'Establish a vineyard options' })).toBeVisible();
   await page.getByRole('button', { name: 'Activity manager' }).click();
   await expect(page.getByRole('complementary', { name: 'Activity manager' })).toBeVisible();
   await page.getByRole('button', { name: 'Close activity manager' }).click();
@@ -46,7 +48,7 @@ test('connected shell supports live navigation, scenes and calendar commands', a
   await page.getByRole('button', { name: 'Management', exact: true }).click();
   for (const name of ['Finance', 'Contracts / Market', 'Equipment', 'People / Work']) {
     await page.getByLabel('Management sections').getByRole('button', { name }).click();
-    await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+    await expect(page.locator('.game-scene-menu-heading h2')).toHaveText(name);
   }
   await expect(page.getByRole('button', { name: 'Advance time' })).toBeEnabled();
   expect(errors).toEqual([]);
@@ -87,19 +89,23 @@ test('routes real canvas hotspots and keyboard destinations, then redraws refres
     bounds.x + (buildingMarker.x / SCENE_WIDTH) * bounds.width,
     bounds.y + (buildingMarker.y / SCENE_HEIGHT) * bounds.height,
   );
-  await expect(page.getByRole('heading', { name: 'Production room' })).toBeVisible();
-  await expect(page.locator('[data-game-focus="winery-lots"]')).toBeFocused();
+  await expect(page.getByRole('complementary', { name: 'Production room options' })).toBeVisible();
+  await expect(page.locator('.game-scene-menu-heading h2')).toBeFocused();
+  await expect(canvas).toBeVisible();
 
+  await page.locator('.primary-nav button[aria-label="Winery"]').click();
   const harvestShortcut = page.getByRole('button', { name: 'Open Harvest work' });
   await harvestShortcut.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'The estate', level: 1 })).toBeVisible();
-  await expect(page.locator('[data-game-focus="estate-work"]')).toBeFocused();
+  await expect(page.getByRole('complementary', { name: 'Harvest work options' })).toBeVisible();
+  await expect(page.locator('[data-scene-target="winery-work"] [data-game-focus="estate-work"]')).toBeVisible();
 
+  await page.locator('.primary-nav button[aria-label="Estate"]').click();
   const establishmentShortcut = page.getByRole('button', { name: 'Open Establish a vineyard' });
   await establishmentShortcut.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-game-focus="estate-establish"]')).toBeFocused();
+  await expect(page.getByRole('complementary', { name: 'Establish a vineyard options' })).toBeVisible();
+  await expect(page.locator('[data-scene-target="estate-grounds"] [data-game-focus="estate-establish"]')).toBeVisible();
   const beforePlanting = await canvas.screenshot();
   await page.getByLabel('Vineyard name').fill('North Slope');
   await page.getByRole('button', { name: 'Establish vineyard' }).click();
@@ -110,8 +116,28 @@ test('routes real canvas hotspots and keyboard destinations, then redraws refres
   await page.setViewportSize({ width: 320, height: 640 });
   await expect(page.getByRole('button', { name: 'Open Establish a vineyard' })).toBeVisible();
   await expect(page.locator('.game-scene-shortcuts button')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Close Establish a vineyard options' }).click();
+  await page.getByRole('button', { name: 'Open Establish a vineyard' }).click();
+  await expect(page.getByRole('complementary', { name: 'Establish a vineyard options' })).toBeVisible();
+  await expect(page.locator('.game-scene-menu-heading h2')).toBeInViewport();
+  const mobileVineyardName = page.getByLabel('Vineyard name');
+  await expect(mobileVineyardName).toBeInViewport();
+  await mobileVineyardName.fill('Mobile Preview');
+  await expect(mobileVineyardName).toHaveValue('Mobile Preview');
   const shortcutBoxes = await page.locator('.game-scene-shortcuts button').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON()));
   await page.screenshot({ path: 'test-results/scene-connected-narrow.png', fullPage: true });
   expect(shortcutBoxes.every(box => box.width > 100 && box.x >= 0 && box.right <= 320), JSON.stringify(shortcutBoxes)).toBe(true);
+
+  await page.getByRole('button', { name: 'Close Establish a vineyard options' }).click();
+  await page.getByRole('button', { name: 'Open Vineyards' }).click();
+  await page.getByRole('button', { name: 'Vineyard details' }).click();
+  const vineyardDialog = page.getByRole('dialog', { name: 'North Slope' });
+  await expect(vineyardDialog).toBeVisible();
+  const closeDetails = page.getByRole('button', { name: 'Close details for North Slope' });
+  await closeDetails.focus();
+  await expect(closeDetails).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(vineyardDialog).not.toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Vineyards options' })).toBeVisible();
   expect(errors).toEqual([]);
 });

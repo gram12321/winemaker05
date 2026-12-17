@@ -1,4 +1,5 @@
 import { clamp, failure, success, type RuleResult } from '../core/Numbers';
+import { ASPECTS, SITES } from '../vineyard/Catalog';
 import type { BottlingAssessment, PhysicalLot, PhysicalState, ProcessSettings, RawMaterialAnchors, WineOrigin } from './types';
 import { WINE_CAPACITY_EPSILON, WINE_MATERIAL_LIMITS } from './MaterialLimits';
 import { sourceKey } from './Provenance';
@@ -58,12 +59,19 @@ function isBetween(value: unknown, minimum: number, maximum: number): value is n
 }
 
 function validOrigin(origin: WineOrigin): boolean {
+  const site = isRecord(origin) && typeof origin.siteId === 'string'
+    ? SITES[origin.siteId as keyof typeof SITES]
+    : undefined;
   return isRecord(origin)
     && isNonemptyString(origin.vineyardId)
     && isNonemptyString(origin.vineyardName)
     && isNonemptyString(origin.region)
     && isNonemptyString(origin.siteId)
     && isNonemptyString(origin.grapeId)
+    && Number.isFinite(origin.altitudeM)
+    && Boolean(site && origin.altitudeM >= site.altitudeRangeM[0] && origin.altitudeM <= site.altitudeRangeM[1])
+    && ASPECTS.some(option => option.id === origin.aspect)
+    && Boolean(site && Object.hasOwn(site.aspectSuitability, origin.aspect))
     && typeof origin.vintage === 'number'
     && Number.isSafeInteger(origin.vintage)
     && isBetween(origin.terroirPotential, 0, 1)

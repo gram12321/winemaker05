@@ -19,11 +19,13 @@ import type { GrapeId, SiteId, Vineyard } from '../../src/game/vineyard/types';
 import type { PhysicalLot, WineOrigin } from '../../src/game/wine/types';
 
 function vineyard(overrides: Partial<Vineyard> = {}): Vineyard {
+  const siteId = overrides.siteId ?? 'hillside';
   return {
     id: 'vineyard-hillside',
     name: 'North Slope',
-    siteId: 'hillside',
+    siteId,
     grapeId: 'pinot-noir',
+    aspect: 'southeast',
     areaHa: 2,
     plantedYear: 2028,
     cropYear: 2030,
@@ -36,6 +38,8 @@ function vineyard(overrides: Partial<Vineyard> = {}): Vineyard {
     rot: 0.08,
     nobleRot: 0.04,
     ...overrides,
+    altitudeM: overrides.altitudeM ?? (siteId === 'riverbend' ? 135 : siteId === 'heritage' ? 275 : 365),
+    vineDensityPerHa: overrides.vineDensityPerHa ?? 5_000,
   };
 }
 
@@ -46,6 +50,8 @@ function origin(sourceVineyard: Vineyard, terroirPotential = 0.7, originPrestige
     region: sourceVineyard.siteId === 'riverbend' ? 'Lower Valley' : 'Upper Valley',
     siteId: sourceVineyard.siteId,
     grapeId: sourceVineyard.grapeId,
+    altitudeM: sourceVineyard.altitudeM,
+    aspect: sourceVineyard.aspect,
     vintage: sourceVineyard.cropYear,
     terroirPotential,
     originPrestige,

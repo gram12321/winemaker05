@@ -12,16 +12,16 @@ const WINE_QUALITY_CATEGORIES = [
 ] as const;
 
 const RATING_COLORS = [
-  '#dc2626', // red-600
-  '#ef4444', // red-500
-  '#f97316', // orange-500
-  '#f59e0b', // amber-500
-  '#eab308', // yellow-500
-  '#84cc16', // lime-500
-  '#65a30d', // lime-600
-  '#16a34a', // green-600
-  '#15803d', // green-700
+  '#991b1b', // red-800
+  '#b91c1c', // red-700
+  '#c2410c', // orange-700
+  '#9a3412', // orange-800
+  '#b45309', // amber-700
+  '#92400e', // amber-800
+  '#854d0e', // yellow-800
+  '#3f6212', // lime-800
   '#166534', // green-800
+  '#14532d', // green-900
 ] as const;
 
 export type RatingDirection = 'higher' | 'lower';
@@ -32,7 +32,7 @@ export function getRatingBand(value: number): number | null {
   return Math.min(9, Math.floor(Math.max(0, Math.min(1, value)) * 10));
 }
 
-/** Returns the 04-inspired red-to-green palette, reversing it for higher-is-worse values. */
+/** Returns an AA-contrast red-to-green palette, reversing it for higher-is-worse values. */
 export function getRatingColor(value: number, direction: RatingDirection = 'higher'): string | undefined {
   const band = getRatingBand(value);
   if (band === null) return undefined;

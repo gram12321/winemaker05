@@ -4,7 +4,7 @@ import type { RawMaterialAnchors, WineOrigin } from './types';
 export function originKey(origin: WineOrigin): string {
   return JSON.stringify([
     origin.vineyardId, origin.vineyardName, origin.region, origin.siteId, origin.grapeId,
-    origin.vintage, origin.terroirPotential, origin.originPrestige,
+    origin.altitudeM, origin.aspect, origin.vintage, origin.terroirPotential, origin.originPrestige,
   ]);
 }
 
@@ -18,7 +18,7 @@ export function anchorsKey(anchors: RawMaterialAnchors): string {
 export function sourceKey(origin: WineOrigin, anchors: RawMaterialAnchors): string {
   return JSON.stringify([
     origin.vineyardId, origin.vineyardName, origin.region, origin.siteId, origin.grapeId,
-    origin.vintage, origin.terroirPotential, origin.originPrestige,
+    origin.altitudeM, origin.aspect, origin.vintage, origin.terroirPotential, origin.originPrestige,
     anchors.sugarGPerL, anchors.acidity, anchors.phenolics, anchors.aromatics, anchors.body, anchors.agingPotential,
   ]);
 }

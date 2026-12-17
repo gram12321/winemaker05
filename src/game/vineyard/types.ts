@@ -1,5 +1,17 @@
 export type GrapeId = 'pinot-noir' | 'tempranillo' | 'sauvignon-blanc' | 'chardonnay';
 export type SiteId = 'hillside' | 'riverbend' | 'heritage';
+export type AspectId = 'north' | 'northeast' | 'east' | 'southeast' | 'south' | 'southwest' | 'west' | 'northwest';
+export type SoilId = 'alluvial' | 'clay' | 'gravel' | 'limestone' | 'loam' | 'sand';
+
+export interface AspectOption {
+  readonly id: AspectId;
+  readonly name: string;
+}
+
+export interface SoilOption {
+  readonly id: SoilId;
+  readonly name: string;
+}
 
 export interface GrapeDefinition {
   readonly id: GrapeId;
@@ -24,11 +36,14 @@ export interface SiteDefinition {
   readonly id: SiteId;
   readonly name: string;
   readonly region: string;
-  readonly pricePerHaCents: number;
+  readonly altitudeRangeM: readonly [number, number];
+  readonly altitudeOptimalRangeM: readonly [number, number];
+  readonly landPriceBandCentsPerHa: readonly [number, number];
+  readonly aspectSuitability: Readonly<Record<AspectId, number>>;
+  readonly soilTypes: readonly SoilId[];
   readonly drainage: number;
   readonly sunlight: number;
   readonly fertility: number;
-  readonly altitudeM: number;
   readonly prestige: number;
 }
 
@@ -37,6 +52,9 @@ export interface Vineyard {
   readonly name: string;
   readonly siteId: SiteId;
   readonly grapeId: GrapeId;
+  readonly altitudeM: number;
+  readonly aspect: AspectId;
+  readonly vineDensityPerHa: number;
   readonly areaHa: number;
   readonly plantedYear: number;
   readonly cropYear: number;

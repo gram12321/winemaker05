@@ -15,7 +15,7 @@ import { HARVEST_RAIN_STOP_MM } from '../../src/game/work/Rules';
 describe('integrated core production and sale loop', () => {
   it('reconciles preview, material and XP when rot reduces an active harvest target', () => {
     let state = companyStateAt({ year: 1, season: 1, week: 6 });
-    state = apply(state, { type: 'vineyard.establish', name: 'Crop test', siteId: 'hillside', grapeId: 'pinot-noir', areaHa: 0.02 });
+    state = apply(state, { type: 'vineyard.establish', name: 'Crop test', siteId: 'hillside', grapeId: 'pinot-noir', altitudeM: 365, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 0.02 });
     const vineyard = { ...state.estate.vineyards[0], cropKg: 100, harvestedKg: 70, ripeKg: 30, ripeness: 1, rot: 0.4 };
     state = { ...state, estate: { ...state.estate, vineyards: [vineyard] } };
     state = apply(state, { type: 'harvest.start', vineyardId: vineyard.id, kilograms: 30, staffIds: state.work.staff.map(worker => worker.id) });
@@ -56,7 +56,7 @@ describe('integrated core production and sale loop', () => {
 
   it('resets an existing crop to the planned year even for a one-week year', () => {
     let state = companyStateAt({ year: 4, season: 1, week: 1 }, { weeksPerSeason: 1, seasonsPerYear: 1 });
-    state = apply(state, { type: 'vineyard.establish', name: 'Annual crop', siteId: 'hillside', grapeId: 'pinot-noir', areaHa: 0.1 });
+    state = apply(state, { type: 'vineyard.establish', name: 'Annual crop', siteId: 'hillside', grapeId: 'pinot-noir', altitudeM: 365, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 0.1 });
     state = apply(state, { type: 'time.advance' });
     expect(state.calendar.date.year).toBe(5);
     expect(state.estate.vineyards[0]).toMatchObject({ cropYear: 5, cropKg: 0, ripeness: 0 });

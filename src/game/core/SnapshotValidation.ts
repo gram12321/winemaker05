@@ -1,8 +1,9 @@
 import type { CompanyState } from './CompanyState';
 import { BOTTLE_ML, MAX_SNAPSHOT_TEXT_LENGTH } from './Numbers';
-import { isGramQuantity, isVineyardCropStateValid, MAX_VINEYARD_AREA_HA, MIN_VINEYARD_AREA_HA } from '../vineyard/Rules';
+import { isGramQuantity, isValidVineDensityPerHa, isVineyardCropStateValid, MAX_VINEYARD_AREA_HA, MIN_VINEYARD_AREA_HA } from '../vineyard/Rules';
 import { WINE_CAPACITY_EPSILON, WINE_MATERIAL_LIMITS } from '../wine/MaterialLimits';
 import { anchorsKey, originKey, sourceKey } from '../wine/Provenance';
+import { ASPECTS, SITES } from '../vineyard/Catalog';
 
 type Check = (value: unknown) => boolean;
 const text: Check = v => typeof v === 'string' && v.length > 0 && v.length <= MAX_SNAPSHOT_TEXT_LENGTH;
@@ -21,12 +22,13 @@ const shape = (fields: Readonly<Record<string, Check>>): Check => v => {
 };
 const grape = oneOf('pinot-noir', 'tempranillo', 'sauvignon-blanc', 'chardonnay');
 const site = oneOf('hillside', 'riverbend', 'heritage');
+const aspect = oneOf(...ASPECTS.map(option => option.id));
 const buyer = oneOf('local-merchant', 'restaurant', 'collector');
-const vineyard = shape({ id: identifier, name: text, siteId: site, grapeId: grape, areaHa: num(MIN_VINEYARD_AREA_HA, MAX_VINEYARD_AREA_HA), plantedYear: integer(Number.MIN_SAFE_INTEGER), cropYear: integer(Number.MIN_SAFE_INTEGER), ripeness: fraction, condition: fraction, cropKg: num(0), harvestedKg: num(0), lostKg: num(0), ripeKg: num(0), rot: fraction, nobleRot: fraction });
+const vineyard = shape({ id: identifier, name: text, siteId: site, grapeId: grape, altitudeM: num(0), aspect, vineDensityPerHa: isValidVineDensityPerHa, areaHa: num(MIN_VINEYARD_AREA_HA, MAX_VINEYARD_AREA_HA), plantedYear: integer(Number.MIN_SAFE_INTEGER), cropYear: integer(Number.MIN_SAFE_INTEGER), ripeness: fraction, condition: fraction, cropKg: num(0), harvestedKg: num(0), lostKg: num(0), ripeKg: num(0), rot: fraction, nobleRot: fraction });
 const weather = shape({ temperatureC: num(-30, 60), rainMm: num(0, 1000), humidity: fraction });
 const anchors = shape({ sugarGPerL: num(0, WINE_MATERIAL_LIMITS.sugarGPerL), acidity: fraction, phenolics: fraction, aromatics: fraction, body: fraction, agingPotential: fraction });
 const physical = shape({ sugarGPerL: num(0, WINE_MATERIAL_LIMITS.sugarGPerL), alcoholPct: num(0, WINE_MATERIAL_LIMITS.alcoholPct), acidity: fraction, phenolics: fraction, remainingPhenolics: fraction, aroma: fraction, yeastActivity: fraction, oxygenExposure: num(0), oxidation: fraction, maturation: num(0), oak: fraction, lees: fraction, greenCharacter: fraction, rot: fraction, ageDays: integer(), developmentAgeDays: integer() });
-const origin = shape({ vineyardId: identifier, vineyardName: text, region: text, siteId: site, grapeId: grape, vintage: integer(Number.MIN_SAFE_INTEGER), terroirPotential: fraction, originPrestige: fraction });
+const origin = shape({ vineyardId: identifier, vineyardName: text, region: text, siteId: site, grapeId: grape, altitudeM: num(0), aspect, vintage: integer(Number.MIN_SAFE_INTEGER), terroirPotential: fraction, originPrestige: fraction });
 const history = shape({ week: integer(), action: text, detail: text });
 const bottling = shape({ week: integer(), structure: fraction, taste: fraction, quality: fraction });
 const lot = shape({ id: identifier, wineId: identifier, name: text, form: oneOf('grapes', 'must', 'wine', 'bottled'), origin, anchors, physical, processes: shape({ fermenting: bool, skinContact: bool, temperatureC: num(2, 40), leesContact: bool }), parentIds: array(identifier), sources: array(shape({ origin, anchors, fraction: num(Number.MIN_VALUE, 1) })), history: array(history), bottling: nullable(bottling) });
@@ -55,6 +57,10 @@ export function validateGameplayState(input: Record<string, unknown>): string[] 
   const reasons = Object.entries(checks).filter(([key, check]) => !check(input[key])).map(([key]) => `Invalid current company ${key}.`);
   if (reasons.length) return reasons;
   const state = input as unknown as CompanyState;
+  for (const row of state.estate.vineyards) {
+    const range = SITES[row.siteId].altitudeRangeM;
+    if (row.altitudeM < range[0] || row.altitudeM > range[1]) reasons.push(`Vineyard altitude is outside its region range for ${row.id}.`);
+  }
   const unique = (ids: readonly string[], label: string) => { if (new Set(ids).size !== ids.length) reasons.push(`Duplicate ${label} IDs.`); };
   unique(state.estate.vineyards.map(v => v.id), 'vineyard');
   unique([...state.winery.lots, ...state.winery.archivedLots].map(v => v.id), 'lot');
@@ -77,6 +83,10 @@ export function validateGameplayState(input: Record<string, unknown>): string[] 
   })) reasons.push('The next entity sequence must follow all generated IDs.');
   const lots = new Map(state.winery.lots.map(v => [v.id, v]));
   const allLots = new Map([...state.winery.archivedLots, ...state.winery.lots].map(v => [v.id, v]));
+  for (const lot of allLots.values()) {
+    const range = SITES[lot.origin.siteId].altitudeRangeM;
+    if (lot.origin.altitudeM < range[0] || lot.origin.altitudeM > range[1]) reasons.push(`Wine origin altitude is outside its region range for ${lot.id}.`);
+  }
   const sourceMaps = new Map([...allLots].map(([id, lot]) => [id, new Map(lot.sources.map(source => [sourceKey(source.origin, source.anchors), source.fraction]))]));
   const vessels = new Map(state.equipment.vessels.map(v => [v.id, v]));
   const holdings = new Map(state.inventory.holdings.map(v => [v.lotId, v]));

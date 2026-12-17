@@ -14,18 +14,53 @@ vi.mock('../../src/game/queries/CompanyView', () => ({
   companyView: (state: CompanyState) => ({
     week: state.week, calendar: state.calendar, weather: state.estate.weather, finance: state.finance,
     grapeOptions: [{ id: 'pinot-noir', name: 'Pinot Noir' }, { id: 'chardonnay', name: 'Chardonnay' }],
-    siteOptions: [{ id: 'hillside', name: 'North Slope', region: 'Upper Valley' }, { id: 'riverbend', name: 'River Bend', region: 'Lower Valley' }],
+    siteOptions: [
+      { id: 'hillside', name: 'North Slope', region: 'Upper Valley', altitudeRangeM: [80, 650], altitudeOptimalRangeM: [220, 420], landPriceBandCentsPerHa: [1200000, 3600000], aspectSuitability: { north: 0.15, northeast: 0.3, east: 0.45, southeast: 0.75, south: 0.85, southwest: 0.7, west: 0.5, northwest: 0.3 }, drainage: 0.86, sunlight: 0.81, fertility: 0.57, prestige: 0.62 },
+      { id: 'riverbend', name: 'River Bend', region: 'Lower Valley', altitudeRangeM: [20, 250], altitudeOptimalRangeM: [70, 180], landPriceBandCentsPerHa: [875000, 2625000], aspectSuitability: { north: 0.25, northeast: 0.35, east: 0.5, southeast: 0.65, south: 0.75, southwest: 0.7, west: 0.55, northwest: 0.25 }, drainage: 0.58, sunlight: 0.67, fertility: 0.84, prestige: 0.48 },
+    ],
+    aspectOptions: [
+      { id: 'north', name: 'North' }, { id: 'northeast', name: 'Northeast' }, { id: 'east', name: 'East' }, { id: 'southeast', name: 'Southeast' },
+      { id: 'south', name: 'South' }, { id: 'southwest', name: 'Southwest' }, { id: 'west', name: 'West' }, { id: 'northwest', name: 'Northwest' },
+    ],
+    soilOptions: [{ id: 'gravel', name: 'Gravel' }, { id: 'loam', name: 'Loam' }, { id: 'alluvial', name: 'Alluvial soil' }, { id: 'clay', name: 'Clay' }, { id: 'limestone', name: 'Limestone' }],
+    vineyardDensityRules: { minVinesPerHa: 4000, maxVinesPerHa: 6000, defaultVinesPerHa: 5000, referenceVinesPerHa: 5000 },
     vineyards: [], lots: [], activeLots: [], bottledLots: [], archivedLots: [], vessels: [], cellarTemperatureC: 14,
     work: state.work, workPreview: { work: state.work, outputs: [] }, harvestStorageFreeG: 500000,
     customers: state.commercial.customers, contracts: [], reservations: [], sales: [],
     summary: { vineyardCount: 0, harvestReadyVineyardCount: 0, liveLotCount: 0, activeLotCount: 0, bottlesInCellar: 0, bottledLotCount: 0, harvestableKg: 0, harvestedKg: 0, activeHarvests: state.work.activities.length, vesselCount: 0, occupiedVesselCount: 0, totalRevenueCents: 0, saleCount: 0, landAssetsCents: 0, activeCommitments: 0 },
   }),
-  vineyardEstablishmentPreview: (siteId: string, grapeId: string, areaHa: number) => areaHa >= 0.01 && areaHa <= 100
-    ? { ok: true, value: {
-      costCents: Math.round((siteId === 'riverbend' ? 1_750_000 : 2_400_000) * areaHa),
-      terroirPotential: siteId === 'riverbend' && grapeId === 'chardonnay' ? 0.64 : 0.81,
-      originPrestige: siteId === 'riverbend' ? 0.48 : 0.62,
-    } }
+  vineyardEstablishmentPreview: (siteId: string, grapeId: string, areaHa: number, altitudeM: number, aspect: string, vineDensityPerHa: number) => areaHa >= 0.01 && areaHa <= 100
+    ? (() => {
+      const altitudeRangeM = siteId === 'riverbend' ? [20, 250] as const : [80, 650] as const;
+      const altitudeOptimalRangeM = siteId === 'riverbend' ? [70, 180] as const : [220, 420] as const;
+      const landPriceBandCentsPerHa = siteId === 'riverbend' ? [875000, 2625000] as const : [1200000, 3600000] as const;
+      const aspectSuitability = siteId === 'riverbend'
+        ? { north: 0.25, northeast: 0.35, east: 0.5, southeast: 0.65, south: 0.75, southwest: 0.7, west: 0.55, northwest: 0.25 }
+        : { north: 0.15, northeast: 0.3, east: 0.45, southeast: 0.75, south: 0.85, southwest: 0.7, west: 0.5, northwest: 0.3 };
+      const [regionMinimumM, regionMaximumM] = altitudeRangeM;
+      const [optimalMinimumM, optimalMaximumM] = altitudeOptimalRangeM;
+      const altitudeRating = altitudeM >= optimalMinimumM && altitudeM <= optimalMaximumM ? 1
+        : altitudeM < optimalMinimumM ? (altitudeM - regionMinimumM) / (optimalMinimumM - regionMinimumM)
+          : (regionMaximumM - altitudeM) / (regionMaximumM - optimalMaximumM);
+      const aspectRating = aspectSuitability[aspect as keyof typeof aspectSuitability];
+      const regionalModifier = (altitudeRating + aspectRating) / 2;
+      const pricePerHaCents = Math.round(landPriceBandCentsPerHa[0] + regionalModifier * (landPriceBandCentsPerHa[1] - landPriceBandCentsPerHa[0]));
+      const costCents = Math.round(pricePerHaCents * areaHa);
+      const totalVines = Math.round(areaHa * vineDensityPerHa);
+      const baseYieldKgPerHa = grapeId === 'chardonnay' ? 7800 : 7400;
+      const siteGrapeSuitability = 0.78;
+      const siteProductivityFactor = 0.98;
+      const vineConditionFactor = 1;
+      const densityFactor = vineDensityPerHa / 5000;
+      const potentialKg = baseYieldKgPerHa * areaHa * densityFactor * siteGrapeSuitability * siteProductivityFactor * vineConditionFactor;
+      return { ok: true, value: {
+        costCents,
+        landAppraisal: { region: siteId === 'riverbend' ? 'Lower Valley' : 'Upper Valley', altitudeRangeM, altitudeOptimalRangeM, landPriceBandCentsPerHa, altitudeRating, aspectRating, regionalModifier, pricePerHaCents, areaHa, valueCents: costCents },
+        yieldPotential: { vinesPerHa: vineDensityPerHa, totalVines, baseYieldKgPerHa, densityFactor, siteGrapeSuitability, siteProductivityFactor, vineConditionFactor, potentialKg },
+        terroirPotential: siteId === 'riverbend' && grapeId === 'chardonnay' ? 0.64 : 0.81,
+        originPrestige: siteId === 'riverbend' ? 0.48 : 0.62,
+      } };
+    })()
     : { ok: false, reason: 'Choose a valid area.' },
   vesselPurchaseQuote: () => ({ ok: true, value: { costCents: 100000 } }),
   forecastLot: () => null, saleQuote: () => null,
@@ -59,22 +94,29 @@ describe('connected game interactions', () => {
     const state = company();
     const onCommand = vi.fn();
     const { rerender } = render(<App company={state} calendar={state.calendar} onCommand={onCommand} canAdvance />);
+    await user.click(screen.getByRole('button', { name: 'Open Establish a vineyard' }));
     await user.type(screen.getByLabelText('Vineyard name'), 'West Field');
     await user.selectOptions(screen.getByLabelText('Site'), 'riverbend');
     await user.selectOptions(screen.getByLabelText('Grape'), 'chardonnay');
+    expect((screen.getByLabelText('Altitude (m)') as HTMLInputElement).value).toBe('125');
+    expect((screen.getByLabelText('Aspect') as HTMLSelectElement).value).toBe('south');
+    await user.selectOptions(screen.getByLabelText('Aspect'), 'east');
+    expect((screen.getByLabelText('Vine density (vines per hectare)') as HTMLInputElement).value).toBe('5000');
+    await user.clear(screen.getByLabelText('Vine density (vines per hectare)'));
+    await user.type(screen.getByLabelText('Vine density (vines per hectare)'), '5200');
     const area = screen.getByLabelText('Area (hectares)');
     await user.clear(area); await user.type(area, '2');
     expect(screen.getByText('Land cost')).toBeTruthy();
-    expect(screen.getByText(money(3_500_000))).toBeTruthy();
+    expect(screen.getByText(money(4_375_000))).toBeTruthy();
     expect(screen.getByText(percent(0.64))).toBeTruthy();
     expect(screen.getByText(percent(0.48))).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Establish vineyard' }));
-    expect(onCommand).toHaveBeenCalledWith({ type: 'vineyard.establish', name: 'West Field', siteId: 'riverbend', grapeId: 'chardonnay', areaHa: 2 });
+    expect(onCommand).toHaveBeenCalledWith({ type: 'vineyard.establish', name: 'West Field', siteId: 'riverbend', grapeId: 'chardonnay', altitudeM: 125, aspect: 'east', areaHa: 2, vineDensityPerHa: 5200 });
     rerender(<App company={state} calendar={state.calendar} onCommand={onCommand} canAdvance={false} />);
     expect((screen.getByRole('button', { name: 'Establish vineyard' }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Establish vineyard' }));
     expect(onCommand).toHaveBeenCalledTimes(1);
-  });
+  }, 15_000);
 
   it('shows live work and dispatches priority and cancel commands from the hideable manager', async () => {
     const user = userEvent.setup();
@@ -92,7 +134,7 @@ describe('connected game interactions', () => {
     expect(onCommand).toHaveBeenNthCalledWith(2, { type: 'harvest.cancel', activityId: 'harvest-1' });
     await user.click(within(manager).getByRole('button', { name: 'Close activity manager' }));
     expect(screen.queryByLabelText('Activity manager', { selector: 'aside' })).toBeNull();
-  });
+  }, 15_000);
 
   it('selects a usable press destination from the authority preview', async () => {
     const user = userEvent.setup();

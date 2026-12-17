@@ -2,9 +2,9 @@ import type { CompanyState } from '../core/CompanyState';
 import type { PhysicalLot } from '../wine/types';
 import type { BuyerId } from '../commercial/types';
 import { BOTTLE_ML, DAYS_PER_WEEK, success } from '../core/Numbers';
-import { GRAPES, SITES } from '../vineyard/Catalog';
-import { createWineOrigin, landValueCents } from '../vineyard/Origin';
-import { createVineyard } from '../vineyard/Rules';
+import { ASPECTS, GRAPES, SITES, SOIL_OPTIONS } from '../vineyard/Catalog';
+import { createWineOrigin, landValueAppraisal } from '../vineyard/Origin';
+import { createVineyard, vineyardYieldPotential, VINEYARD_DENSITY_RULES } from '../vineyard/Rules';
 import { assessWine } from '../evaluation/Assessment';
 import { canBottle, MIN_FERMENTABLE_SUGAR_G_PER_L } from '../wine/Operations';
 import { developStoredLot } from '../simulation/DevelopStoredLot';
@@ -16,7 +16,7 @@ import { progressHarvestWork } from '../work/Rules';
 import { contractEligibility, quoteWine } from '../commercial/Rules';
 import { vesselPurchase } from '../equipment/Rules';
 import { pressingCostCents, bottlingCostCents } from '../finance/ProcessingCosts';
-import type { GrapeId, SiteId } from '../vineyard/types';
+import type { AspectId, GrapeId, SiteId } from '../vineyard/types';
 import type { VesselMaterial } from '../equipment/types';
 
 /** Current-condition scenario, never consumes a live random stream or commits. */
@@ -56,7 +56,15 @@ function fermentationActionLabel(lot: PhysicalLot): string {
 /** All cross-domain calculations consumed by React live in this read layer. */
 export function companyView(state: CompanyState) {
   const workPreview = progressHarvestWork(state.work, state.estate.vineyards, state.estate.weather, harvestStorageFreeG(state.inventory) / 1000, state.finance.wageArrearsCents > 0);
-  const vineyards = state.estate.vineyards.map(vineyard => ({ vineyard, grape: GRAPES[vineyard.grapeId], site: SITES[vineyard.siteId], origin: createWineOrigin(vineyard), harvestableKg: vineyard.ripeKg, landValueCents: landValueCents(SITES[vineyard.siteId], vineyard.areaHa) }));
+  const vineyards = state.estate.vineyards.map(vineyard => {
+    const site = SITES[vineyard.siteId];
+    const landAppraisal = landValueAppraisal(site, vineyard.altitudeM, vineyard.aspect, vineyard.areaHa);
+    return {
+      vineyard, grape: GRAPES[vineyard.grapeId], site, origin: createWineOrigin(vineyard),
+      harvestableKg: vineyard.ripeKg, landValueCents: landAppraisal.valueCents, landAppraisal,
+      yieldPotential: vineyardYieldPotential(vineyard),
+    };
+  });
   const lots = state.winery.lots.map(lot => {
     const holding = state.inventory.holdings.find(h => h.lotId === lot.id)!;
     const assessment = assessWine(lot);
@@ -88,7 +96,8 @@ export function companyView(state: CompanyState) {
   return {
     week: state.week, calendar: state.calendar, weather: state.estate.weather,
     finance: state.finance,
-    grapeOptions: Object.values(GRAPES), siteOptions: Object.values(SITES),
+    grapeOptions: Object.values(GRAPES), siteOptions: Object.values(SITES), aspectOptions: ASPECTS,
+    soilOptions: SOIL_OPTIONS, vineyardDensityRules: VINEYARD_DENSITY_RULES,
     vineyards,
     lots,
     activeLots,
@@ -116,7 +125,7 @@ export function companyView(state: CompanyState) {
       occupiedVesselCount: vessels.filter(row => row.occupants.length > 0).length,
       totalRevenueCents: state.commercial.sales.reduce((sum, sale) => sum + sale.revenueCents, 0),
       saleCount: state.commercial.sales.length,
-      landAssetsCents: state.estate.vineyards.reduce((sum, v) => sum + landValueCents(SITES[v.siteId], v.areaHa), 0),
+      landAssetsCents: vineyards.reduce((sum, row) => sum + row.landValueCents, 0),
       activeCommitments: state.commercial.contracts.filter(c => c.status === 'accepted').length,
     },
   };
@@ -132,12 +141,14 @@ export type CompanyView = ReturnType<typeof companyView>;
 export type CellarLotView = CompanyView['lots'][number];
 
 /** The same initial condition and land cost used by the establishment command. */
-export function vineyardEstablishmentPreview(siteId: SiteId, grapeId: GrapeId, areaHa: number) {
-  const result = createVineyard({ id: 'preview-vineyard', name: 'Preview vineyard', siteId, grapeId, areaHa, year: 0 });
+export function vineyardEstablishmentPreview(siteId: SiteId, grapeId: GrapeId, areaHa: number, altitudeM: number, aspect: AspectId, vineDensityPerHa: number) {
+  const result = createVineyard({ id: 'preview-vineyard', name: 'Preview vineyard', siteId, grapeId, areaHa, altitudeM, aspect, vineDensityPerHa, year: 0 });
   if (!result.ok) return result;
   const origin = createWineOrigin(result.value.vineyard);
   return success({
     costCents: result.value.costCents,
+    landAppraisal: result.value.landAppraisal,
+    yieldPotential: vineyardYieldPotential(result.value.vineyard),
     terroirPotential: origin.terroirPotential,
     originPrestige: origin.originPrestige,
   });

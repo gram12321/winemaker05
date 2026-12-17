@@ -22,7 +22,7 @@ describe('production inventory through the HTTP company authority', () => {
     expect((await call(origin, '/companies', { companyId: 'fresh-game-company', name: 'Fresh winery' })).status).toBe(201);
     const loaded = await call(origin, '/companies/fresh-game-company');
     expect(loaded.body).toMatchObject({ kind: 'loaded', snapshot: { revision: 0, state: { week: 0, estate: { vineyards: [] }, winery: { lots: [] }, finance: { cashCents: 12_000_000 } } } });
-    const planted = await call(origin, '/companies/fresh-game-company/commands', { commandId: 'plant-first-vineyard', expectedRevision: 0, command: { type: 'vineyard.establish', name: 'South slope', siteId: 'hillside', grapeId: 'pinot-noir', areaHa: 0.1 } });
+    const planted = await call(origin, '/companies/fresh-game-company/commands', { commandId: 'plant-first-vineyard', expectedRevision: 0, command: { type: 'vineyard.establish', name: 'South slope', siteId: 'hillside', grapeId: 'pinot-noir', altitudeM: 365, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 0.1 } });
     expect(planted.body.kind).toBe('committed');
     const restored = await call(origin, '/companies/fresh-game-company');
     expect(restored.body).toMatchObject({ snapshot: { revision: 1, state: { estate: { vineyards: [{ name: 'South slope' }] } } } });

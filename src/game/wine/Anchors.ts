@@ -1,5 +1,5 @@
 import { clamp } from '../core/Numbers';
-import { GRAPES } from '../vineyard/Catalog';
+import { GRAPES, SITES } from '../vineyard/Catalog';
 import type { GrapeDefinition, Vineyard } from '../vineyard/types';
 import type { RawMaterialAnchors, PhysicalLot, WineOrigin } from './types';
 import { WINE_MATERIAL_LIMITS } from './MaterialLimits';
@@ -55,6 +55,9 @@ function assertHarvestInputs(vineyard: Vineyard, grape: GrapeDefinition, terroir
   if (!isFiniteBetween(vineyard.condition, 0, 1)) throw new RangeError('Vineyard condition must be between 0 and 1.');
   if (!isFiniteBetween(vineyard.rot, 0, 1)) throw new RangeError('Vineyard rot must be between 0 and 1.');
   if (!isFiniteBetween(vineyard.nobleRot, 0, 1)) throw new RangeError('Noble rot must be between 0 and 1.');
+  const site = SITES[vineyard.siteId];
+  if (!site || !Number.isFinite(vineyard.altitudeM) || vineyard.altitudeM < site.altitudeRangeM[0] || vineyard.altitudeM > site.altitudeRangeM[1]
+    || !Object.hasOwn(site.aspectSuitability, vineyard.aspect)) throw new RangeError('Vineyard altitude and aspect must be valid for its region.');
   if (!isFiniteBetween(terroirPotential, 0, 1)) throw new RangeError('Terroir Potential must be between 0 and 1.');
   for (const [label, value] of Object.entries({
     sugar: grape.sugar,
@@ -130,8 +133,9 @@ export function createHarvestLot(input: {
   if (origin.vineyardId !== vineyard.id || origin.vineyardName !== vineyard.name) {
     throw new RangeError('Wine origin must identify the harvested vineyard.');
   }
-  if (origin.siteId !== vineyard.siteId || origin.grapeId !== vineyard.grapeId || origin.vintage !== vineyard.cropYear) {
-    throw new RangeError('Wine origin site, grape and vintage must match the harvested vineyard.');
+  if (origin.siteId !== vineyard.siteId || origin.grapeId !== vineyard.grapeId || origin.altitudeM !== vineyard.altitudeM
+    || origin.aspect !== vineyard.aspect || origin.vintage !== vineyard.cropYear) {
+    throw new RangeError('Wine origin site, grape, altitude, aspect and vintage must match the harvested vineyard.');
   }
   if (!Number.isSafeInteger(origin.vintage)) throw new RangeError('Wine vintage must be a safe integer.');
   if (!isFiniteBetween(origin.terroirPotential, 0, 1) || !isFiniteBetween(origin.originPrestige, 0, 1)) {

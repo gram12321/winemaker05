@@ -1,4 +1,28 @@
-import type { GrapeDefinition, GrapeId, SiteDefinition, SiteId } from './types';
+import type { AspectOption, GrapeDefinition, GrapeId, SiteDefinition, SiteId, SoilId, SoilOption } from './types';
+
+/** Selectable vineyard orientations, ordered clockwise from north. */
+export const ASPECTS: readonly AspectOption[] = Object.freeze([
+  Object.freeze({ id: 'north', name: 'North' }),
+  Object.freeze({ id: 'northeast', name: 'Northeast' }),
+  Object.freeze({ id: 'east', name: 'East' }),
+  Object.freeze({ id: 'southeast', name: 'Southeast' }),
+  Object.freeze({ id: 'south', name: 'South' }),
+  Object.freeze({ id: 'southwest', name: 'Southwest' }),
+  Object.freeze({ id: 'west', name: 'West' }),
+  Object.freeze({ id: 'northwest', name: 'Northwest' }),
+]);
+
+/** Provisional 05 soil names for the authored vineyard regions. */
+export const SOILS: Readonly<Record<SoilId, SoilOption>> = Object.freeze({
+  alluvial: Object.freeze({ id: 'alluvial', name: 'Alluvial' }),
+  clay: Object.freeze({ id: 'clay', name: 'Clay' }),
+  gravel: Object.freeze({ id: 'gravel', name: 'Gravel' }),
+  limestone: Object.freeze({ id: 'limestone', name: 'Limestone' }),
+  loam: Object.freeze({ id: 'loam', name: 'Loam' }),
+  sand: Object.freeze({ id: 'sand', name: 'Sand' }),
+});
+
+export const SOIL_OPTIONS: readonly SoilOption[] = Object.freeze(Object.values(SOILS));
 
 /** Prototype varieties selected for the 05 model; balance values are provisional. */
 export const GRAPES: Readonly<Record<GrapeId, GrapeDefinition>> = Object.freeze({
@@ -28,18 +52,30 @@ export const GRAPES: Readonly<Record<GrapeId, GrapeDefinition>> = Object.freeze(
   }),
 });
 
-/** Prototype sites selected for 05; prices and characteristics are provisional. */
+/** Prototype regional site data selected for 05; valuation and physical inputs are provisional. */
 export const SITES: Readonly<Record<SiteId, SiteDefinition>> = Object.freeze({
   hillside: Object.freeze({
-    id: 'hillside', name: 'North Slope', region: 'Upper Valley', pricePerHaCents: 2_400_000,
-    drainage: 0.86, sunlight: 0.81, fertility: 0.57, altitudeM: 340, prestige: 0.62,
+    id: 'hillside', name: 'North Slope', region: 'Upper Valley',
+    altitudeRangeM: Object.freeze([80, 650] as const), altitudeOptimalRangeM: Object.freeze([280, 430] as const),
+    landPriceBandCentsPerHa: Object.freeze([1_200_000, 3_600_000] as const),
+    aspectSuitability: Object.freeze({ north: 0.15, northeast: 0.30, east: 0.45, southeast: 0.75, south: 0.85, southwest: 0.70, west: 0.50, northwest: 0.30 }),
+    soilTypes: Object.freeze(['gravel', 'loam'] as const),
+    drainage: 0.86, sunlight: 0.81, fertility: 0.57, prestige: 0.62,
   }),
   riverbend: Object.freeze({
-    id: 'riverbend', name: 'River Bend', region: 'Lower Valley', pricePerHaCents: 1_750_000,
-    drainage: 0.58, sunlight: 0.67, fertility: 0.84, altitudeM: 75, prestige: 0.48,
+    id: 'riverbend', name: 'River Bend', region: 'Lower Valley',
+    altitudeRangeM: Object.freeze([20, 250] as const), altitudeOptimalRangeM: Object.freeze([60, 140] as const),
+    landPriceBandCentsPerHa: Object.freeze([875_000, 2_625_000] as const),
+    aspectSuitability: Object.freeze({ north: 0.25, northeast: 0.35, east: 0.50, southeast: 0.65, south: 0.75, southwest: 0.70, west: 0.55, northwest: 0.25 }),
+    soilTypes: Object.freeze(['alluvial', 'clay'] as const),
+    drainage: 0.58, sunlight: 0.67, fertility: 0.84, prestige: 0.48,
   }),
   heritage: Object.freeze({
-    id: 'heritage', name: 'Old Terrace', region: 'Central Valley', pricePerHaCents: 3_100_000,
-    drainage: 0.73, sunlight: 0.77, fertility: 0.69, altitudeM: 190, prestige: 0.84,
+    id: 'heritage', name: 'Old Terrace', region: 'Central Valley',
+    altitudeRangeM: Object.freeze([50, 500] as const), altitudeOptimalRangeM: Object.freeze([160, 330] as const),
+    landPriceBandCentsPerHa: Object.freeze([1_550_000, 4_650_000] as const),
+    aspectSuitability: Object.freeze({ north: 0.20, northeast: 0.35, east: 0.55, southeast: 0.80, south: 0.90, southwest: 0.75, west: 0.35, northwest: 0.10 }),
+    soilTypes: Object.freeze(['limestone', 'clay'] as const),
+    drainage: 0.73, sunlight: 0.77, fertility: 0.69, prestige: 0.84,
   }),
 });

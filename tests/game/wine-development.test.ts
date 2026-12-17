@@ -22,14 +22,14 @@ import type { PhysicalLot, PhysicalState, WineEnvironment } from '../../src/game
 function harvest(grapeId: GrapeId = 'pinot-noir'): PhysicalLot {
   const vineyard: Vineyard = {
     id: 'development-vineyard', name: 'Development Vineyard', siteId: 'hillside', grapeId,
-    areaHa: 1, plantedYear: 2020, cropYear: 2030, ripeness: 0.9, condition: 0.9,
+    altitudeM: 365, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 1, plantedYear: 2020, cropYear: 2030, ripeness: 0.9, condition: 0.9,
     cropKg: 1000, harvestedKg: 0, lostKg: 0, ripeKg: 800, rot: 0.03, nobleRot: 0.01,
   };
   return createHarvestLot({
     id: `lot-${grapeId}`, wineId: `wine-${grapeId}`, name: GRAPES[grapeId].name,
     origin: {
       vineyardId: vineyard.id, vineyardName: vineyard.name, region: 'Upper Valley',
-      siteId: vineyard.siteId, grapeId, vintage: vineyard.cropYear, terroirPotential: 0.7, originPrestige: 0.6,
+      siteId: vineyard.siteId, grapeId, altitudeM: vineyard.altitudeM, aspect: vineyard.aspect, vintage: vineyard.cropYear, terroirPotential: 0.7, originPrestige: 0.6,
     },
     vineyard,
     week: 0,

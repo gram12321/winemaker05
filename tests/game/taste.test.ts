@@ -4,7 +4,7 @@ import type { GrapeId } from '../../src/game/vineyard/types';
 import type { PhysicalLot } from '../../src/game/wine/types';
 
 function lot(grapeId: GrapeId = 'pinot-noir'): PhysicalLot {
-  const origin = { vineyardId: 'v', vineyardName: 'Slope', region: 'Valley', siteId: 'hillside', grapeId, vintage: 2030, terroirPotential: 0.7, originPrestige: 0.6 } as const;
+  const origin = { vineyardId: 'v', vineyardName: 'Slope', region: 'Valley', siteId: 'hillside', grapeId, altitudeM: 365, aspect: 'southeast', vintage: 2030, terroirPotential: 0.7, originPrestige: 0.6 } as const;
   const anchors = { sugarGPerL: 210, acidity: 0.7, phenolics: 0.6, aromatics: 0.8, body: 0.5, agingPotential: 0.7 } as const;
   return {
     id: 'lot', wineId: 'wine', name: 'Pinot', form: 'wine', origin, anchors,

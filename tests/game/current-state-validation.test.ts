@@ -8,7 +8,7 @@ import { blendLots, bottleLot, configureFermentation, pressLot, splitLot } from 
 import { companyStateAt } from '../helpers/CompanyState';
 
 function materialState() {
-  const created = createVineyard({ id: 'vineyard-1', name: 'Test slope', siteId: 'hillside', grapeId: 'pinot-noir', areaHa: 1, year: 1 });
+  const created = createVineyard({ id: 'vineyard-1', name: 'Test slope', siteId: 'hillside', grapeId: 'pinot-noir', altitudeM: 365, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 1, year: 1 });
   if (!created.ok) throw new Error(created.reason);
   const vineyard = { ...created.value.vineyard, ripeness: 0.9, cropKg: 1000, harvestedKg: 200, ripeKg: 700 };
   const lot = createHarvestLot({ id: 'lot-2', wineId: 'vineyard-1-1', name: 'Pinot Noir', origin: createWineOrigin(vineyard), vineyard, week: 0 });
@@ -55,6 +55,38 @@ describe('current company snapshot boundary', () => {
     ]) {
       expect(readCompanyState({ ...state, estate: { ...state.estate, vineyards: [bad] } }).kind).toBe('invalid');
     }
+  });
+
+  it('requires current vineyard and wine-origin altitude/aspect fields within the selected region', () => {
+    const state = materialState();
+    const vineyard = state.estate.vineyards[0];
+    const origin = state.winery.lots[0].origin;
+    for (const bad of [
+      { ...vineyard, altitudeM: undefined },
+      { ...vineyard, altitudeM: 79 },
+      { ...vineyard, aspect: 'south-southeast' },
+    ]) {
+      expect(readCompanyState({ ...state, estate: { ...state.estate, vineyards: [bad] } }).kind).toBe('invalid');
+    }
+    for (const badOrigin of [
+      { ...origin, altitudeM: 79 },
+      { ...origin, aspect: 'south-southeast' },
+    ]) {
+      const lot = { ...state.winery.lots[0], origin: badOrigin, sources: [{ ...state.winery.lots[0].sources[0], origin: badOrigin }] };
+      expect(readCompanyState({ ...state, winery: { lots: [lot], archivedLots: [] } }).kind).toBe('invalid');
+    }
+  });
+
+  it('rejects missing, fractional, or out-of-range vineyard density and unsafe vine counts', () => {
+    const state = materialState();
+    const vineyard = state.estate.vineyards[0];
+    const { vineDensityPerHa: _density, ...missingDensity } = vineyard;
+    for (const bad of [
+      missingDensity,
+      { ...vineyard, vineDensityPerHa: 4_000.5 },
+      { ...vineyard, vineDensityPerHa: 6_001 },
+      { ...vineyard, areaHa: 100, vineDensityPerHa: Number.MAX_SAFE_INTEGER },
+    ]) expect(readCompanyState({ ...state, estate: { ...state.estate, vineyards: [bad] } }).kind).toBe('invalid');
   });
 
   it('rejects liquid capacity overflow and missing allocation targets', () => {

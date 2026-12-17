@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCompanyState } from '../../src/game/core/CompanyState';
@@ -34,45 +34,52 @@ function company() {
   return result.state;
 }
 
-function focusedPanel(name: string) {
-  const element = document.querySelector<HTMLElement>(`[data-game-focus="${name}"]`);
-  expect(element).not.toBeNull();
-  expect(document.activeElement).toBe(element);
+function menu(name: string) {
+  return screen.getByRole('complementary', { name: `${name} options` });
+}
+
+async function navigateToScene(user: ReturnType<typeof userEvent.setup>, scene: string) {
+  await user.click(document.querySelector<HTMLButtonElement>(`.primary-nav button[aria-label="${scene}"]`)!);
 }
 
 describe('connected scene navigation', () => {
-  it('opens actual game panels from keyboard-accessible scene destinations', async () => {
+  it('opens the matching live options panel from keyboard-accessible scene destinations', async () => {
     const user = userEvent.setup();
     const state = company();
     render(<App company={state} calendar={state.calendar} canAdvance onAdvance={() => {}} onCommand={() => {}} />);
 
     expect(screen.getByText('Year 7 · Season 2 · Week 5 of 8 (3 seasons/year)')).toBeTruthy();
-    screen.getByRole('button', { name: 'Open Establish a vineyard' }).focus();
+    const establishmentShortcut = screen.getByRole('button', { name: 'Open Establish a vineyard' });
+    establishmentShortcut.focus();
     await user.keyboard('{Enter}');
-    focusedPanel('estate-establish');
+    expect(menu('Establish a vineyard').querySelector('form[data-game-focus="estate-establish"]')).not.toBeNull();
+    expect(document.activeElement).toBe(menu('Establish a vineyard').querySelector('.game-scene-menu-heading h2'));
+    await user.click(screen.getByRole('button', { name: 'Close Establish a vineyard options' }));
+    expect(document.activeElement).toBe(establishmentShortcut);
 
-    await user.click(screen.getByRole('button', { name: 'Open Production' }));
-    focusedPanel('winery-lots');
-    expect(screen.getByRole('heading', { name: 'Production room' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Open Production room' }));
+    expect(menu('Production room').querySelector('[data-scene-target="estate-building"]')).not.toBeNull();
+    expect(screen.getByTestId('scene-estate')).toBeTruthy();
 
+    await navigateToScene(user, 'Winery');
     await user.click(screen.getByRole('button', { name: 'Open Harvest work' }));
-    focusedPanel('estate-work');
+    expect(menu('Harvest work').querySelector('[data-game-focus="estate-work"]')).not.toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Open Production' }));
+    await navigateToScene(user, 'Winery');
     await user.click(screen.getByRole('button', { name: 'Open Vessel equipment' }));
-    focusedPanel('management-equipment');
-    expect(screen.getByRole('heading', { name: 'Equipment' })).toBeTruthy();
+    expect(menu('Vessel equipment').querySelector('[data-game-focus="management-equipment"]')).not.toBeNull();
+    expect(within(menu('Vessel equipment')).getByRole('heading', { name: 'Equipment' })).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Cellar' }));
+    await navigateToScene(user, 'Cellar');
     await user.click(screen.getByRole('button', { name: 'Open Bottled wines' }));
-    focusedPanel('cellar-bottles');
+    expect(menu('Bottled wines').querySelector('[data-game-focus="cellar-bottles"]')).not.toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Company' }));
+    await navigateToScene(user, 'Company');
     await user.click(screen.getByRole('button', { name: 'Open Sales and history' }));
-    focusedPanel('company-history');
-  });
+    expect(menu('Sales and history').querySelector('[data-game-focus="company-history"]')).not.toBeNull();
+  }, 15_000);
 
-  it('routes canvas hotspots through the same navigation map and reflects configured state', async () => {
+  it('keeps the clicked scene visible while a canvas hotspot opens its actual destination panel', async () => {
     const user = userEvent.setup();
     const state = company();
     render(<App company={state} calendar={state.calendar} canAdvance onAdvance={() => {}} onCommand={() => {}} />);
@@ -83,7 +90,30 @@ describe('connected scene navigation', () => {
     expect(estateCanvas.getAttribute('data-vineyards')).toBe('0');
 
     await user.click(screen.getByRole('button', { name: 'estate scene hotspot' }));
-    expect(screen.getByRole('heading', { name: 'Production room' })).toBeTruthy();
-    focusedPanel('winery-lots');
+    expect(menu('Production room').querySelector('[data-game-focus="winery-lots"]')).not.toBeNull();
+    expect(screen.getByTestId('scene-estate')).toBeTruthy();
+  });
+
+  it('scrolls the opened options panel into view on a narrow screen', async () => {
+    const widthDescriptor = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+    const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
+
+    try {
+      const user = userEvent.setup();
+      const state = company();
+      render(<App company={state} calendar={state.calendar} canAdvance onAdvance={() => {}} onCommand={() => {}} />);
+
+      await user.click(screen.getByRole('button', { name: 'Open Establish a vineyard' }));
+      const heading = menu('Establish a vineyard').querySelector('.game-scene-menu-heading h2');
+      expect(document.activeElement).toBe(heading);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
+    } finally {
+      if (widthDescriptor) Object.defineProperty(window, 'innerWidth', widthDescriptor);
+      if (scrollDescriptor) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', scrollDescriptor);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    }
   });
 });

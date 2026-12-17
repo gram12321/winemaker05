@@ -1,10 +1,12 @@
-import type { GrapeId, SiteId } from '../vineyard/types';
+import type { AspectId, GrapeId, SiteId } from '../vineyard/types';
+import { ASPECTS } from '../vineyard/Catalog';
+import { isValidVineDensityPerHa } from '../vineyard/Rules';
 import type { VesselMaterial } from '../equipment/types';
 import type { BuyerId } from '../commercial/types';
 
 export type GameCommand =
   | { readonly type: 'time.advance' }
-  | { readonly type: 'vineyard.establish'; readonly name: string; readonly siteId: SiteId; readonly grapeId: GrapeId; readonly areaHa: number }
+  | { readonly type: 'vineyard.establish'; readonly name: string; readonly siteId: SiteId; readonly grapeId: GrapeId; readonly altitudeM: number; readonly aspect: AspectId; readonly vineDensityPerHa: number; readonly areaHa: number }
   | { readonly type: 'harvest.start'; readonly vineyardId: string; readonly kilograms: number; readonly staffIds: readonly string[] }
   | { readonly type: 'harvest.cancel'; readonly activityId: string }
   | { readonly type: 'harvest.priority'; readonly activityId: string; readonly priority: number }
@@ -36,7 +38,7 @@ export function readGameCommand(value: unknown): GameCommand | null {
   let fields: Readonly<Record<string, (v: unknown) => boolean>>;
   switch (input.type) {
     case 'time.advance': fields = {}; break;
-    case 'vineyard.establish': fields = { name, siteId: v => ['hillside', 'riverbend', 'heritage'].includes(v as string), grapeId: v => ['pinot-noir', 'tempranillo', 'sauvignon-blanc', 'chardonnay'].includes(v as string), areaHa: number }; break;
+    case 'vineyard.establish': fields = { name, siteId: v => ['hillside', 'riverbend', 'heritage'].includes(v as string), grapeId: v => ['pinot-noir', 'tempranillo', 'sauvignon-blanc', 'chardonnay'].includes(v as string), altitudeM: number, aspect: v => ASPECTS.some(option => option.id === v), vineDensityPerHa: isValidVineDensityPerHa, areaHa: number }; break;
     case 'harvest.start': fields = { vineyardId: id, kilograms: number, staffIds: ids }; break;
     case 'harvest.cancel': fields = { activityId: id }; break;
     case 'harvest.priority': fields = { activityId: id, priority: integer }; break;

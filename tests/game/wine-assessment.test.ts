@@ -21,6 +21,8 @@ function lot(): PhysicalLot {
     region: 'Upper Valley',
     siteId: 'hillside',
     grapeId: 'pinot-noir',
+    altitudeM: 365,
+    aspect: 'southeast',
     vintage: 2030,
     terroirPotential: 0.7,
     originPrestige: 0.6,

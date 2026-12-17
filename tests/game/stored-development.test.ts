@@ -11,7 +11,7 @@ import type { Holding } from '../../src/game/inventory/types';
 import type { Vessel } from '../../src/game/equipment/types';
 
 function nearCompletion() {
-  const made = createVineyard({ id: 'vineyard', name: 'Slope', siteId: 'hillside', grapeId: 'pinot-noir', areaHa: 1, year: 1 });
+  const made = createVineyard({ id: 'vineyard', name: 'Slope', siteId: 'hillside', grapeId: 'pinot-noir', altitudeM: 365, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 1, year: 1 });
   if (!made.ok) throw new Error(made.reason);
   const vineyard = { ...made.value.vineyard, ripeness: 0.9, cropKg: 1000 };
   const grapes = createHarvestLot({ id: 'lot', wineId: 'wine', name: 'Pinot', origin: createWineOrigin(vineyard), vineyard, week: 0 });

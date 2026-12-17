@@ -1,6 +1,6 @@
 import { clamp } from '../core/Numbers';
-import { GRAPES, SITES } from './Catalog';
-import type { GrapeDefinition, SiteDefinition, Vineyard } from './types';
+import { GRAPES, SITES, SOILS } from './Catalog';
+import type { AspectId, GrapeDefinition, SiteDefinition, Vineyard } from './types';
 import type { WineOrigin } from '../wine/types';
 
 // Provisional suitability weights and response widths. Grape site preferences
@@ -10,6 +10,22 @@ const NORMALIZED_SITE_PREFERENCE_TOLERANCE = 0.5;
 const ALTITUDE_PREFERENCE_TOLERANCE_M = 500;
 const CONDITION_FACTOR_MIN = 0.8;
 const CONDITION_FACTOR_SPAN = 0.2;
+const ASPECT_SUNLIGHT_ADJUSTMENT_SPAN = 0.3;
+const ASPECT_TEMPERATURE_SPAN_C = 3;
+const ALTITUDE_WEATHER_COOLING_C_PER_M = 0.005;
+
+export interface LandValueAppraisal {
+  readonly region: string;
+  readonly altitudeRangeM: readonly [number, number];
+  readonly altitudeOptimalRangeM: readonly [number, number];
+  readonly landPriceBandCentsPerHa: readonly [number, number];
+  readonly altitudeRating: number;
+  readonly aspectRating: number;
+  readonly regionalModifier: number;
+  readonly pricePerHaCents: number;
+  readonly areaHa: number;
+  readonly valueCents: number;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -31,12 +47,51 @@ function assertAltitude(value: number, label: string): void {
   }
 }
 
+function assertAspect(value: unknown): asserts value is AspectId {
+  if (typeof value !== 'string' || !Object.hasOwn(SITES.hillside.aspectSuitability, value)) {
+    throw new RangeError('Vineyard aspect is not present in the current catalogue.');
+  }
+}
+
+function assertRegionalSiteInputs(site: SiteDefinition): void {
+  if (!Array.isArray(site.altitudeRangeM) || site.altitudeRangeM.length !== 2
+    || !site.altitudeRangeM.every(Number.isFinite) || site.altitudeRangeM[0] < 0 || site.altitudeRangeM[1] <= site.altitudeRangeM[0]) {
+    throw new RangeError('Site altitude range must contain an increasing pair of non-negative metres.');
+  }
+  if (!Array.isArray(site.altitudeOptimalRangeM) || site.altitudeOptimalRangeM.length !== 2
+    || !site.altitudeOptimalRangeM.every(Number.isFinite)
+    || site.altitudeOptimalRangeM[0] <= site.altitudeRangeM[0]
+    || site.altitudeOptimalRangeM[1] >= site.altitudeRangeM[1]
+    || site.altitudeOptimalRangeM[1] <= site.altitudeOptimalRangeM[0]) {
+    throw new RangeError('Site altitude optimum must be an increasing range inside its regional altitude range.');
+  }
+  if (!Array.isArray(site.landPriceBandCentsPerHa) || site.landPriceBandCentsPerHa.length !== 2
+    || !site.landPriceBandCentsPerHa.every(Number.isSafeInteger) || site.landPriceBandCentsPerHa[0] < 0
+    || site.landPriceBandCentsPerHa[1] < site.landPriceBandCentsPerHa[0]) {
+    throw new RangeError('Site land-price band must contain an increasing pair of non-negative whole-cent values.');
+  }
+  if (!site.aspectSuitability || typeof site.aspectSuitability !== 'object') {
+    throw new TypeError('Site aspect suitability must be an object.');
+  }
+  for (const value of Object.values(site.aspectSuitability)) assertNormalizedValue(value, 'Aspect suitability');
+  const aspectIds = Object.keys(SITES.hillside.aspectSuitability);
+  if (Object.keys(site.aspectSuitability).length !== aspectIds.length) throw new RangeError('Site aspect suitability must match the current aspect catalog.');
+  for (const aspect of aspectIds) {
+    if (!Object.hasOwn(site.aspectSuitability, aspect)) throw new RangeError(`Site aspect suitability is missing ${aspect}.`);
+  }
+  if (!Array.isArray(site.soilTypes) || site.soilTypes.length === 0
+    || new Set(site.soilTypes).size !== site.soilTypes.length
+    || site.soilTypes.some(soilId => !Object.hasOwn(SOILS, soilId))) {
+    throw new RangeError('Site soil identities must be a non-empty unique list from the current soil catalog.');
+  }
+}
+
 function assertSitePhysicalInputs(site: SiteDefinition): void {
   if (!site || typeof site !== 'object') throw new TypeError('Site definition must be an object.');
+  assertRegionalSiteInputs(site);
   assertNormalizedValue(site.drainage, 'Site drainage');
   assertNormalizedValue(site.sunlight, 'Site sunlight');
   assertNormalizedValue(site.fertility, 'Site fertility');
-  assertAltitude(site.altitudeM, 'Site altitude');
 }
 
 function assertGrapePreferences(grape: GrapeDefinition): void {
@@ -54,22 +109,69 @@ function linearPreferenceFit(actual: number, preferred: number, tolerance: numbe
   return clamp(1 - Math.abs(actual - preferred) / tolerance);
 }
 
+function assertAltitudeInSiteRange(site: SiteDefinition, altitudeM: number): void {
+  assertAltitude(altitudeM, 'Vineyard altitude');
+  if (altitudeM < site.altitudeRangeM[0] || altitudeM > site.altitudeRangeM[1]) {
+    throw new RangeError('Vineyard altitude must be within the selected region range.');
+  }
+}
+
+/** Highest rating is the regional growing window; both regional extremes taper to zero. */
+export function regionalAltitudeSuitability(site: SiteDefinition, altitudeM: number): number {
+  assertSitePhysicalInputs(site);
+  assertAltitudeInSiteRange(site, altitudeM);
+  const [regionMinimumM, regionMaximumM] = site.altitudeRangeM;
+  const [optimalMinimumM, optimalMaximumM] = site.altitudeOptimalRangeM;
+  if (altitudeM >= optimalMinimumM && altitudeM <= optimalMaximumM) return 1;
+  if (altitudeM < optimalMinimumM) return (altitudeM - regionMinimumM) / (optimalMinimumM - regionMinimumM);
+  return (regionMaximumM - altitudeM) / (regionMaximumM - optimalMaximumM);
+}
+
+/** Convert a region's aspect rating into the site's grape-specific sunlight input. */
+export function aspectAdjustedSunlight(site: SiteDefinition, aspect: AspectId): number {
+  assertSitePhysicalInputs(site);
+  assertAspect(aspect);
+  const rating = site.aspectSuitability[aspect];
+  if (rating === undefined) throw new RangeError('Site aspect suitability is missing for the selected aspect.');
+  return clamp(site.sunlight + (rating - 0.5) * ASPECT_SUNLIGHT_ADJUSTMENT_SPAN);
+}
+
+/** South-facing aspects warm the site; north-facing aspects cool it. */
+export function aspectTemperatureOffsetC(site: SiteDefinition, aspect: AspectId): number {
+  assertSitePhysicalInputs(site);
+  assertAspect(aspect);
+  const rating = site.aspectSuitability[aspect];
+  if (rating === undefined) throw new RangeError('Site aspect suitability is missing for the selected aspect.');
+  return (rating - 0.5) * ASPECT_TEMPERATURE_SPAN_C;
+}
+
+/** Adjust regional weekly weather for the selected elevation and aspect. */
+export function vineyardWeatherTemperatureC(site: SiteDefinition, altitudeM: number, aspect: AspectId, regionalTemperatureC: number): number {
+  assertSitePhysicalInputs(site);
+  assertAltitudeInSiteRange(site, altitudeM);
+  if (!Number.isFinite(regionalTemperatureC)) throw new RangeError('Regional temperature must be finite.');
+  const altitudeDeltaM = altitudeM - (site.altitudeRangeM[0] + site.altitudeRangeM[1]) / 2;
+  return regionalTemperatureC - altitudeDeltaM * ALTITUDE_WEATHER_COOLING_C_PER_M + aspectTemperatureOffsetC(site, aspect);
+}
+
 /**
  * Agricultural site and grape fit, reduced by current vine condition.
  * Physical suitability ignores site price and prestige; finite conditions are
  * clamped to 0..1 before applying the provisional 0.80..1.00 condition factor.
  */
-export function terroirPotential(site: SiteDefinition, grape: GrapeDefinition, condition: number): number {
+export function terroirPotential(site: SiteDefinition, grape: GrapeDefinition, condition: number, altitudeM: number, aspect: AspectId): number {
   assertSitePhysicalInputs(site);
   assertGrapePreferences(grape);
+  assertAltitudeInSiteRange(site, altitudeM);
+  assertAspect(aspect);
   if (!Number.isFinite(condition)) throw new RangeError('Vineyard condition must be finite.');
 
   const preferences = grape.sitePreferences;
   const environmentalFit =
     TERROIR_WEIGHTS.drainage * linearPreferenceFit(site.drainage, preferences.drainage, NORMALIZED_SITE_PREFERENCE_TOLERANCE)
-    + TERROIR_WEIGHTS.sunlight * linearPreferenceFit(site.sunlight, preferences.sunlight, NORMALIZED_SITE_PREFERENCE_TOLERANCE)
+    + TERROIR_WEIGHTS.sunlight * linearPreferenceFit(aspectAdjustedSunlight(site, aspect), preferences.sunlight, NORMALIZED_SITE_PREFERENCE_TOLERANCE)
     + TERROIR_WEIGHTS.fertility * linearPreferenceFit(site.fertility, preferences.fertility, NORMALIZED_SITE_PREFERENCE_TOLERANCE)
-    + TERROIR_WEIGHTS.altitude * linearPreferenceFit(site.altitudeM, preferences.altitudeM, ALTITUDE_PREFERENCE_TOLERANCE_M);
+    + TERROIR_WEIGHTS.altitude * linearPreferenceFit(altitudeM, preferences.altitudeM, ALTITUDE_PREFERENCE_TOLERANCE_M);
   const conditionFactor = CONDITION_FACTOR_MIN + CONDITION_FACTOR_SPAN * clamp(condition);
   return clamp(environmentalFit * conditionFactor);
 }
@@ -82,21 +184,37 @@ export function originPrestige(site: SiteDefinition): number {
 }
 
 /**
- * Return asset value in whole cents: rounded authored price per hectare times area.
- * Area may be zero, but must be finite and non-negative; authored unit price must
- * be a non-negative safe integer. Throws RangeError for invalid or unsafe values.
+ * Appraise a vineyard with the same regional altitude/aspect modifier used by
+ * establishment and asset projections. Throws RangeError for invalid inputs.
  */
-export function landValueCents(site: SiteDefinition, areaHa: number): number {
+export function landValueAppraisal(site: SiteDefinition, altitudeM: number, aspect: AspectId, areaHa: number): LandValueAppraisal {
   if (!site || typeof site !== 'object') throw new TypeError('Site definition must be an object.');
-  if (!Number.isSafeInteger(site.pricePerHaCents) || site.pricePerHaCents < 0) {
-    throw new RangeError('Site price per hectare must be a non-negative safe integer number of cents.');
-  }
+  assertRegionalSiteInputs(site);
+  assertAltitudeInSiteRange(site, altitudeM);
+  assertAspect(aspect);
+  const aspectRating = site.aspectSuitability[aspect];
+  if (aspectRating === undefined) throw new RangeError('Site aspect suitability is missing for the selected aspect.');
   if (!Number.isFinite(areaHa) || areaHa < 0) {
     throw new RangeError('Land area must be finite and non-negative.');
   }
-  const valueCents = Math.round(site.pricePerHaCents * areaHa);
+  const [minimumPriceCents, maximumPriceCents] = site.landPriceBandCentsPerHa;
+  const altitudeRating = regionalAltitudeSuitability(site, altitudeM);
+  const regionalModifier = (altitudeRating + aspectRating) / 2;
+  const pricePerHaCents = Math.round(minimumPriceCents + regionalModifier * (maximumPriceCents - minimumPriceCents));
+  const valueCents = Math.round(pricePerHaCents * areaHa);
   if (!Number.isSafeInteger(valueCents)) throw new RangeError('Land value is outside the safe integer-cent range.');
-  return valueCents;
+  return Object.freeze({
+    region: site.region,
+    altitudeRangeM: site.altitudeRangeM,
+    altitudeOptimalRangeM: site.altitudeOptimalRangeM,
+    landPriceBandCentsPerHa: site.landPriceBandCentsPerHa,
+    altitudeRating,
+    aspectRating,
+    regionalModifier,
+    pricePerHaCents,
+    areaHa,
+    valueCents,
+  });
 }
 
 /** Capture the current catalog-derived origin values and vintage for a vineyard's crop. */
@@ -112,14 +230,18 @@ export function createWineOrigin(vineyard: Vineyard): WineOrigin {
 
   const site = SITES[vineyard.siteId];
   const grape = GRAPES[vineyard.grapeId];
+  assertAltitudeInSiteRange(site, vineyard.altitudeM);
+  assertAspect(vineyard.aspect);
   return Object.freeze({
     vineyardId: vineyard.id.trim(),
     vineyardName: vineyard.name.trim(),
     region: site.region,
     siteId: site.id,
     grapeId: grape.id,
+    altitudeM: vineyard.altitudeM,
+    aspect: vineyard.aspect,
     vintage: vineyard.cropYear as number,
-    terroirPotential: terroirPotential(site, grape, vineyard.condition as number),
+    terroirPotential: terroirPotential(site, grape, vineyard.condition as number, vineyard.altitudeM, vineyard.aspect),
     originPrestige: originPrestige(site),
   });
 }

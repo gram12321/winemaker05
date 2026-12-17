@@ -8,9 +8,9 @@ import { companyStateAt } from '../helpers/CompanyState';
 
 describe('company view origin projections', () => {
   it('previews the same establishment cost, terroir and prestige as the vineyard rules', () => {
-    const preview = vineyardEstablishmentPreview('heritage', 'sauvignon-blanc', 1.25);
+    const preview = vineyardEstablishmentPreview('heritage', 'sauvignon-blanc', 1.25, 275, 'southeast', 5_000);
     const established = createVineyard({
-      id: 'preview-vineyard', name: 'Preview vineyard', siteId: 'heritage', grapeId: 'sauvignon-blanc', areaHa: 1.25, year: 0,
+      id: 'preview-vineyard', name: 'Preview vineyard', siteId: 'heritage', grapeId: 'sauvignon-blanc', altitudeM: 275, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 1.25, year: 0,
     });
     expect(preview.ok).toBe(true);
     expect(established.ok).toBe(true);
@@ -19,15 +19,25 @@ describe('company view origin projections', () => {
     const origin = createWineOrigin(established.value.vineyard);
     expect(preview.value).toEqual({
       costCents: established.value.costCents,
+      landAppraisal: established.value.landAppraisal,
+      yieldPotential: expect.objectContaining({ vinesPerHa: 5_000, totalVines: 6_250 }),
       terroirPotential: origin.terroirPotential,
       originPrestige: origin.originPrestige,
     });
-    expect(vineyardEstablishmentPreview('heritage', 'sauvignon-blanc', 0).ok).toBe(false);
+    const company = companyStateAt();
+    const view = companyView({ ...company, estate: { ...company.estate, vineyards: [established.value.vineyard] } });
+    expect(view.vineyards[0]?.landAppraisal).toEqual(preview.value.landAppraisal);
+    expect(view.vineyards[0]?.landValueCents).toBe(preview.value.costCents);
+    expect(view.summary.landAssetsCents).toBe(preview.value.costCents);
+    expect(view.vineyards[0]?.yieldPotential).toEqual(preview.value.yieldPotential);
+    expect(view.soilOptions.map(soil => soil.id)).toContain('gravel');
+    expect(view.vineyardDensityRules).toEqual({ minVinesPerHa: 4_000, maxVinesPerHa: 6_000, defaultVinesPerHa: 5_000, referenceVinesPerHa: 5_000 });
+    expect(vineyardEstablishmentPreview('heritage', 'sauvignon-blanc', 0, 275, 'southeast', 5_000).ok).toBe(false);
   });
 
   it('exposes every blend source and fraction without building unused buyer quotes', () => {
     function pressedLot(id: string, name: string, siteId: 'hillside' | 'riverbend', grapeId: 'pinot-noir' | 'chardonnay') {
-      const established = createVineyard({ id: `${id}-vineyard`, name, siteId, grapeId, areaHa: 1, year: 2028 });
+      const established = createVineyard({ id: `${id}-vineyard`, name, siteId, grapeId, altitudeM: siteId === 'hillside' ? 365 : 135, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 1, year: 2028 });
       if (!established.ok) throw new Error(established.reason);
       const vineyard = { ...established.value.vineyard, condition: 0.8, ripeness: 0.8 };
       const grapes = createHarvestLot({

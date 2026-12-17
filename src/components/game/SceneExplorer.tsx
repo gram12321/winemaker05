@@ -36,6 +36,13 @@ export function SceneExplorer({ scene, selected, view, visuals, onSelect }: Scen
   const rules = view.calendar.rules;
   return (
     <div className="game-scene-explorer">
+      <header className="game-scene-heading">
+        <div>
+          <span className="eyebrow">{definition.eyebrow}</span>
+          <h2>{definition.sceneCaption}</h2>
+        </div>
+        <span className="game-scene-instruction">Select a marked place to open its options</span>
+      </header>
       <div className="game-context-scene">
         <SceneCanvas scene={scene} selected={selected} onSelect={onSelect} visuals={visuals} />
       </div>
@@ -50,7 +57,9 @@ export function SceneExplorer({ scene, selected, view, visuals, onSelect }: Scen
             <button
               type="button"
               key={object.id}
+              data-scene-shortcut={object.id}
               aria-label={`Open ${target.label}`}
+              aria-expanded={selected === object.id}
               aria-pressed={selected === object.id}
               className={selected === object.id ? 'is-selected' : ''}
               onClick={() => onSelect(object.id)}

@@ -7,7 +7,7 @@ import { recordPayment } from './Transactions';
 export function estateAction(state: CompanyState, command: GameCommand): RuleResult<CompanyState> {
   switch (command.type) {
     case 'vineyard.establish': {
-      const made = createVineyard({ id: `vineyard-${state.sequence}`, name: command.name.trim(), siteId: command.siteId, grapeId: command.grapeId, areaHa: command.areaHa, year: state.calendar.date.year });
+      const made = createVineyard({ id: `vineyard-${state.sequence}`, name: command.name.trim(), siteId: command.siteId, grapeId: command.grapeId, altitudeM: command.altitudeM, aspect: command.aspect, vineDensityPerHa: command.vineDensityPerHa, areaHa: command.areaHa, year: state.calendar.date.year });
       if (!made.ok) return made;
       const paid = recordPayment({ ...state, sequence: state.sequence + 1 }, 'land', -made.value.costCents, `Established ${made.value.vineyard.name}`);
       return paid.ok ? success({ ...paid.value, estate: { ...state.estate, vineyards: [...state.estate.vineyards, made.value.vineyard] } }) : paid;

@@ -31,7 +31,7 @@ function wine(physical: Partial<PhysicalState> = {}): PhysicalLot {
   const anchors = { sugarGPerL: 220, acidity: 0.7, phenolics: 0.6, aromatics: 0.8, body: 0.65, agingPotential: 0.65 };
   const origin = {
     vineyardId: 'vineyard', vineyardName: 'Vineyard', region: 'Valley', siteId: 'hillside' as const,
-    grapeId: 'pinot-noir' as const, vintage: 2030, terroirPotential: 0.7, originPrestige: 0.5,
+    grapeId: 'pinot-noir' as const, altitudeM: 365, aspect: 'southeast' as const, vintage: 2030, terroirPotential: 0.7, originPrestige: 0.5,
   };
   return {
     id: 'lot-1', wineId: 'wine-1', name: 'Test wine', form: 'wine', origin, anchors,

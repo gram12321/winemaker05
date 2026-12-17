@@ -26,6 +26,9 @@ function harvestedGrapes(id: string): PhysicalLot {
     name: 'North Slope',
     siteId: 'hillside',
     grapeId: 'pinot-noir',
+    altitudeM: 365,
+    aspect: 'southeast',
+    vineDensityPerHa: 5_000,
     areaHa: 1,
     year: 2030,
   });

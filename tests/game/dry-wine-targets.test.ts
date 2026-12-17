@@ -9,7 +9,7 @@ import { apply } from '../helpers/CoreScenario';
 
 function produceBottle(grapeId: GrapeId): { bottled: PhysicalLot; must: PhysicalLot } {
   let state = apply(companyStateAt(), {
-    type: 'vineyard.establish', name: 'North slope', siteId: 'hillside', grapeId, areaHa: 0.1,
+    type: 'vineyard.establish', name: 'North slope', siteId: 'hillside', grapeId, altitudeM: 365, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 0.1,
   });
   for (let weeks = 0; state.estate.vineyards[0].ripeness < 0.9 && weeks < 46; weeks++) {
     state = apply(state, { type: 'time.advance' });

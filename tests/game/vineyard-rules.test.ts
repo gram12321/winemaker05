@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { planCalendarAdvance, type CalendarState } from '../../src/game/calendar/Calendar';
-import { GRAPES, SITES } from '../../src/game/vineyard/Catalog';
-import { advanceVineyard, createVineyard, harvestVineyard, resolveWeather } from '../../src/game/vineyard/Rules';
+import { ASPECTS, GRAPES, SITES, SOILS, SOIL_OPTIONS } from '../../src/game/vineyard/Catalog';
+import { advanceVineyard, createVineyard, harvestVineyard, resolveWeather, VINEYARD_DENSITY_RULES, vineyardYieldPotential } from '../../src/game/vineyard/Rules';
 import type { GrapeId, SiteId, Vineyard, Weather } from '../../src/game/vineyard/types';
 
 const RULES = Object.freeze({ weeksPerSeason: 12, seasonsPerYear: 4 });
 const CLEAR_WEATHER: Weather = Object.freeze({ temperatureC: 22, rainMm: 9, humidity: 0.55 });
+const ALTITUDE_M: Readonly<Record<SiteId, number>> = Object.freeze({ hillside: 365, riverbend: 135, heritage: 275 });
 
 function makeVineyard(siteId: SiteId = 'hillside', grapeId: GrapeId = 'pinot-noir'): Vineyard {
-  const result = createVineyard({ id: `${siteId}-${grapeId}`, name: 'Test block', siteId, grapeId, areaHa: 1, year: 2028 });
+  const result = createVineyard({ id: `${siteId}-${grapeId}`, name: 'Test block', siteId, grapeId, altitudeM: ALTITUDE_M[siteId], aspect: 'southeast', vineDensityPerHa: VINEYARD_DENSITY_RULES.defaultVinesPerHa, areaHa: 1, year: 2028 });
   if (!result.ok) throw new Error(result.reason);
   return result.value.vineyard;
 }
@@ -28,16 +29,29 @@ function matureFirstYear(vineyard = makeVineyard()): Vineyard {
 }
 
 describe('vineyard rules', () => {
-  it('provides immutable 05 prototype catalogs and creates initially unripe vineyards at whole-cent cost', () => {
+  it('provides immutable 05 prototype catalogs and creates vineyards with chosen sites at whole-cent cost', () => {
     expect(Object.isFrozen(GRAPES)).toBe(true);
     expect(Object.isFrozen(GRAPES['pinot-noir'])).toBe(true);
     expect(Object.isFrozen(SITES)).toBe(true);
+    expect(ASPECTS.map(option => option.id)).toEqual(['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']);
+    expect(SITES.hillside.soilTypes.map(soilId => SOILS[soilId].name)).toEqual(['Gravel', 'Loam']);
+    expect(SOIL_OPTIONS.map(soil => soil.name)).toEqual(['Alluvial', 'Clay', 'Gravel', 'Limestone', 'Loam', 'Sand']);
 
-    const result = createVineyard({ id: '  block-1 ', name: '  North Block ', siteId: 'hillside', grapeId: 'pinot-noir', areaHa: 1.25, year: 2028 });
+    const result = createVineyard({ id: '  block-1 ', name: '  North Block ', siteId: 'hillside', grapeId: 'pinot-noir', altitudeM: 365, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 1.25, year: 2028 });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.costCents).toBe(3_000_000);
-    expect(result.value.vineyard).toMatchObject({ id: 'block-1', name: 'North Block', cropYear: 2028, ripeness: 0, condition: 1, cropKg: 0, harvestedKg: 0, lostKg: 0, ripeKg: 0 });
+    expect(result.value.costCents).toBe(4_125_000);
+    expect(result.value.landAppraisal.valueCents).toBe(result.value.costCents);
+    expect(result.value.vineyard).toMatchObject({ id: 'block-1', name: 'North Block', altitudeM: 365, aspect: 'southeast', vineDensityPerHa: 5_000, cropYear: 2028, ripeness: 0, condition: 1, cropKg: 0, harvestedKg: 0, lostKg: 0, ripeKg: 0 });
+  });
+
+  it('rejects altitudes outside the selected region and unsupported aspects', () => {
+    expect(createVineyard({ id: 'low', name: 'Low block', siteId: 'hillside', grapeId: 'pinot-noir', altitudeM: 79, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 1, year: 2028 }).ok).toBe(false);
+    expect(createVineyard({ id: 'high', name: 'High block', siteId: 'riverbend', grapeId: 'pinot-noir', altitudeM: 251, aspect: 'southeast', vineDensityPerHa: 5_000, areaHa: 1, year: 2028 }).ok).toBe(false);
+    expect(createVineyard({ id: 'aspect', name: 'Unknown aspect', siteId: 'hillside', grapeId: 'pinot-noir', altitudeM: 365, aspect: 'north-north-east' as never, vineDensityPerHa: 5_000, areaHa: 1, year: 2028 }).ok).toBe(false);
+    for (const vineDensityPerHa of [3_999, 6_001, 5_000.5, Number.MAX_SAFE_INTEGER]) {
+      expect(createVineyard({ id: 'density', name: 'Density test', siteId: 'hillside', grapeId: 'pinot-noir', altitudeM: 365, aspect: 'southeast', vineDensityPerHa, areaHa: 1, year: 2028 }).ok).toBe(false);
+    }
   });
 
   it('resolves identical deterministic weather for the same explicit game-time key', () => {
@@ -69,6 +83,38 @@ describe('vineyard rules', () => {
     expect(repeatedBoundary.harvestedKg).toBe(0);
     expect(repeatedBoundary.lostKg).toBe(0);
     expect(repeatedBoundary.ripeKg).toBe(0);
+  });
+
+  it('uses selected altitude and aspect in harvest yield and ripeness', () => {
+    const base = { ...makeVineyard(), cropKg: 1_000, ripeness: 0.6 };
+    const inRipeningWindow = calendarForWeek(27);
+    const northernAspect = advanceVineyard({ ...base, aspect: 'north' }, CLEAR_WEATHER, inRipeningWindow, false);
+    const southeastAspect = advanceVineyard({ ...base, aspect: 'southeast' }, CLEAR_WEATHER, inRipeningWindow, false);
+    const upperAltitude = advanceVineyard({ ...base, altitudeM: SITES.hillside.altitudeRangeM[1] }, CLEAR_WEATHER, inRipeningWindow, false);
+
+    expect(southeastAspect.ripeness).toBeGreaterThan(northernAspect.ripeness);
+    expect(upperAltitude.cropKg).not.toBe(southeastAspect.cropKg);
+  });
+
+  it('projects full-season yield potential from named factors and applies selected density to crop output', () => {
+    const base = { ...makeVineyard(), areaHa: 1.25, cropKg: 123.456 };
+    const potential = vineyardYieldPotential(base);
+    const densePotential = vineyardYieldPotential({ ...base, vineDensityPerHa: VINEYARD_DENSITY_RULES.maxVinesPerHa });
+    expect(potential).toMatchObject({ vinesPerHa: 5_000, totalVines: 6_250, densityFactor: 1, baseYieldKgPerHa: 7_400 });
+    expect(potential.potentialKg).toBeCloseTo(
+      potential.baseYieldKgPerHa * base.areaHa * potential.densityFactor
+      * potential.siteGrapeSuitability * potential.siteProductivityFactor * potential.vineConditionFactor,
+      3,
+    );
+    expect(densePotential.totalVines).toBe(7_500);
+    expect(densePotential.potentialKg).toBeGreaterThan(potential.potentialKg);
+    expect(base.cropKg).toBe(123.456);
+
+    const growing = { ...base, areaHa: 1, cropKg: 1_000, ripeness: 0.6 };
+    const week = calendarForWeek(27);
+    const defaultDensity = advanceVineyard(growing, CLEAR_WEATHER, week, false);
+    const higherDensity = advanceVineyard({ ...growing, vineDensityPerHa: VINEYARD_DENSITY_RULES.maxVinesPerHa }, CLEAR_WEATHER, week, false);
+    expect(higherDensity.cropKg).toBeGreaterThan(defaultDensity.cropKg);
   });
 
   it('rejects early harvest and caps partial harvest at ripe, unspoiled crop without overdraw', () => {

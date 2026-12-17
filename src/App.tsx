@@ -1,13 +1,13 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Icon } from "./Icon";
-import { managementSections, navigation, scenes, type Destination, type ManagementSection, type SceneObjectId } from "./experience";
+import { managementSections, navigation, scenes, type Destination, type ManagementSection, type SceneId, type SceneObjectId } from "./experience";
 import { Management } from "./components/Management";
 import { SceneWorkspace } from "./components/SceneWorkspace";
 import { WineDialog } from "./components/WineDialog";
 import { GameWorkspace } from "./components/game/GameWorkspace";
 import { ActivityList } from "./components/game/common";
 import { companyView } from "./game/queries/CompanyView";
-import { sceneNavigation, type GameFocusTarget } from "./components/game/sceneNavigation";
+import { sceneNavigation } from "./components/game/sceneNavigation";
 
 interface AppProps {
   company?: import('./game/core').CompanyState;
@@ -20,9 +20,10 @@ interface AppProps {
 
 export default function App({ company, onCommand, calendar, busy = false, canAdvance = false, onAdvance }: AppProps) {
   const [destination, setDestination] = useState<Destination>("estate");
+  const [activeScene, setActiveScene] = useState<SceneId>("estate");
   const [managementSection, setManagementSection] = useState<ManagementSection>("finance");
   const [selected, setSelected] = useState<SceneObjectId | null>(null);
-  const [gameFocusTarget, setGameFocusTarget] = useState<GameFocusTarget | null>(null);
+  const [sceneMenuOpen, setSceneMenuOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [wineOpen, setWineOpen] = useState(false);
   const activityToggleRef = useRef<HTMLButtonElement>(null);
@@ -34,19 +35,24 @@ export default function App({ company, onCommand, calendar, busy = false, canAdv
 
   function navigate(next: Destination) {
     setDestination(next);
+    if (next !== "management") setActiveScene(next);
     setSelected(null);
-    setGameFocusTarget(null);
+    setSceneMenuOpen(true);
   }
 
   function selectSceneObject(id: SceneObjectId) {
     const target = sceneNavigation[id];
     setSelected(id);
     setDestination(target.destination);
-    setGameFocusTarget(target.focusTarget);
+    setSceneMenuOpen(true);
     if (target.managementSection) setManagementSection(target.managementSection);
   }
 
-  const clearGameFocusTarget = useCallback(() => setGameFocusTarget(null), []);
+  function closeSceneMenu() {
+    setSceneMenuOpen(false);
+    setSelected(null);
+    setDestination(activeScene);
+  }
 
   function closeActivity() {
     setActivityOpen(false);
@@ -111,7 +117,7 @@ export default function App({ company, onCommand, calendar, busy = false, canAdv
           </div>
 
           {company && view ? (
-            <GameWorkspace company={company} view={view} disabled={gameDisabled} onCommand={command} destination={destination} managementSection={managementSection} onManagementSectionChange={setManagementSection} selectedSceneObject={selected} onSceneObjectSelect={selectSceneObject} focusTarget={gameFocusTarget} onFocusComplete={clearGameFocusTarget} />
+            <GameWorkspace company={company} view={view} disabled={gameDisabled} onCommand={command} scene={activeScene} destination={destination} managementSection={managementSection} menuOpen={sceneMenuOpen} onManagementSectionChange={setManagementSection} selectedSceneObject={selected} onSceneObjectSelect={selectSceneObject} onCloseMenu={closeSceneMenu} />
           ) : destination === "management" ? (
             <Management section={managementSection} onSectionChange={setManagementSection} />
           ) : (
