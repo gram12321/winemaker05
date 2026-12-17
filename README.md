@@ -9,13 +9,13 @@ The repository contains a React/PixiJS prototype connected to a server-authorita
 Use Node.js 22.12 or newer in the supported Node release lines described in [package.json](package.json):
 
 ```sh
-npm install
-npm run dev
-npm test
-npm run build
+pnpm install
+pnpm run dev
+pnpm test
+pnpm run build
 ```
 
-Configure PostgreSQL and the authority as described in [project information](docs/WorkingDocs/PROJECT_INFO.md), then run `npm run authority` in a second terminal alongside `npm run dev`. The browser uses the local Vite proxy for the authority; player profiles do not require Supabase Auth.
+Configure PostgreSQL and the authority as described in [project information](docs/WorkingDocs/PROJECT_INFO.md), then run `pnpm run authority` in a second terminal alongside `pnpm run dev`. The browser uses the local Vite proxy for the authority; player profiles do not require Supabase Auth.
 
 The database integration tests are opt-in and require an isolated local PostgreSQL test database. The candidate authority requires a configured PostgreSQL connection; see [project information](docs/WorkingDocs/PROJECT_INFO.md) before running it. The schema is installed explicitly.
 
